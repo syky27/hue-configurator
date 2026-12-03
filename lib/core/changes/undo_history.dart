@@ -17,8 +17,8 @@ class UndoEntry {
 
 /// Before every write the app saves what it is about to change here, so each
 /// applied change set can be undone later, also after a restart.
-class UndoHistory {
-  UndoHistory(this.dir);
+class UndoLog {
+  UndoLog(this.dir);
   final String dir;
 
   File _file(String id) => File('$dir/$id.json');

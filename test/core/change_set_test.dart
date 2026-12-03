@@ -14,7 +14,7 @@ void main() {
   late FakeBridge fake;
   late GuardedBridge b;
   late Home h;
-  late UndoHistory undo;
+  late UndoLog undo;
   late Directory dir;
 
   setUp(() async {
@@ -23,7 +23,7 @@ void main() {
     await b.enableWrites();
     h = Home(await fake.getAll());
     dir = await createTempDir();
-    undo = UndoHistory(dir.path);
+    undo = UndoLog(dir.path);
   });
 
   SwitchRow sw(String n) => h.switches().firstWhere((s) => s.name == n);

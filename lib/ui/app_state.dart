@@ -1,0 +1,99 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../core/changes/change_set.dart';
+import '../core/changes/undo_history.dart';
+import '../core/home/home.dart';
+import '../core/safety/write_guard.dart';
+
+enum Section { lights, switches, motion, devices }
+
+/// Everything the screens share: the bridge, the current home, pending
+/// changes and undo history.
+class AppState extends ChangeNotifier {
+  AppState({required this.bridge, required this.undo, this.bridgeLabel = 'Hue Bridge'}) {
+    bridge.onChange = notifyListeners;
+    changes.onChange = notifyListeners;
+  }
+
+  final GuardedBridge bridge;
+  final UndoLog undo;
+  final String bridgeLabel;
+  final changes = ChangeSet();
+  Home home = Home(const []);
+  bool loading = true;
+  String? error;
+  bool live = false;
+  Home? _editedFrom;
+  StreamSubscription<List<Map<String, dynamic>>>? _sub;
+
+  Section _section = Section.lights;
+  Section get section => _section;
+  set section(Section s) {
+    _section = s;
+    notifyListeners();
+  }
+
+  /// Device to highlight when switching to the Lights screen ("Show in Lights").
+  String? focusDeviceId;
+
+  Future<void> load() async {
+    try {
+      home = Home(await bridge.getAll());
+      error = null;
+    } catch (e) {
+      error = '$e';
+    }
+    loading = false;
+    notifyListeners();
+  }
+
+  void listen() {
+    _sub ??= bridge.events().listen((items) {
+      home = home.apply(items);
+      live = true;
+      notifyListeners();
+    });
+  }
+
+  /// Adds a pending change. The home as it was when the first change was
+  /// made is kept, so apply can tell if the bridge changed meanwhile.
+  void addChange(Change c) {
+    if (changes.pending.isEmpty) _editedFrom = home;
+    changes.add(c);
+  }
+
+  void discardChanges() {
+    changes.discard();
+    _editedFrom = null;
+  }
+
+  /// Home with pending changes applied, for showing them before they are written.
+  Home get preview {
+    var h = home;
+    for (final (_, o) in changes.plan(home)) {
+      if (o.method == 'PUT') h = h.apply([{...o.body, 'id': o.id, 'type': o.type, '_event': 'update'}]);
+    }
+    return h;
+  }
+
+  Future<ApplyResult> applyChanges() async {
+    final r = await changes.apply(bridge, _editedFrom ?? home, undo);
+    if (r.staleReason == null && r.blockedReason == null) _editedFrom = null;
+    await load();
+    return r;
+  }
+
+  Future<List<String>> undoEntry(String id) async {
+    final f = await undo.undo(id, bridge);
+    await load();
+    return f;
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
+}

@@ -207,7 +207,7 @@ class ChangeSet {
 
   /// Writes the pending changes. `h` is the home the user edited; if any
   /// target changed on the bridge since, nothing is written.
-  Future<ApplyResult> apply(GuardedBridge b, Home h, UndoHistory undo) async {
+  Future<ApplyResult> apply(GuardedBridge b, Home h, UndoLog undo) async {
     if (!b.writesEnabled) return ApplyResult(blockedReason: 'Changes are not allowed. Switch on “Allow changes” first.');
     final steps = plan(h);
     final targets = <String, String>{

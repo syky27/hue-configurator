@@ -1,122 +1,119 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:dart_hue/domain/repos/bridge_discovery_repo.dart';
+import 'package:dart_hue/domain/repos/hue_http_repo.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 
-void main() {
-  runApp(const MyApp());
+import 'core/bridge/bridge.dart';
+import 'core/bridge/bridge_config.dart';
+import 'core/bridge/fake_bridge.dart';
+import 'core/bridge/local_bridge.dart';
+import 'core/changes/undo_history.dart';
+import 'core/safety/snapshot.dart';
+import 'core/safety/write_guard.dart';
+import 'ui/app_state.dart';
+import 'ui/pairing/pairing_screen.dart';
+import 'ui/pairing/pairing_store.dart';
+import 'ui/shell.dart';
+import 'ui/theme.dart';
+
+/// Flags: `--fake` runs on a built-in demo home (no bridge);
+/// `--bridge-config <file>` uses a key file instead of the saved pairing.
+Future<void> main(List<String> args) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  HueHttpRepo.localOnly = true;
+  HueHttpRepo.localTimeout = const Duration(seconds: 10);
+  final data = (await getApplicationSupportDirectory()).path;
+  runApp(HueSetupApp(args: args, dataDir: data));
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
-
-  // This widget is the root of your application.
+class HueSetupApp extends StatefulWidget {
+  const HueSetupApp({super.key, required this.args, required this.dataDir});
+  final List<String> args;
+  final String dataDir;
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
-      ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
-    );
+  State<HueSetupApp> createState() => _HueSetupAppState();
+}
+
+class _HueSetupAppState extends State<HueSetupApp> {
+  AppState? _app;
+  bool _needsPairing = false;
+  late final _store = PairingStore(widget.dataDir);
+
+  String? get _keyFileHint {
+    final home = Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'];
+    final p = '$home/.config/hue-agentic/bridge.json';
+    return home != null && File(p).existsSync() ? p : null;
   }
-}
-
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
-
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
 
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
-}
+  void initState() {
+    super.initState();
+    _boot();
+  }
 
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
+  Future<void> _boot() async {
+    final a = widget.args;
+    if (a.contains('--fake')) {
+      final raw = jsonDecode(await rootBundle.loadString('test/fixtures/home.json'));
+      _start(FakeBridge((raw['data'] as List).cast<Map<String, dynamic>>()), 'Demo bridge');
+      return;
+    }
+    final i = a.indexOf('--bridge-config');
+    final cfg = i >= 0 && i + 1 < a.length ? BridgeConfig.fromFile(a[i + 1]) : await _store.load();
+    if (cfg == null) {
+      setState(() => _needsPairing = true);
+    } else {
+      _start(LocalBridge(cfg), 'Hue Bridge');
+    }
+  }
 
-  void _incrementCounter() {
-    setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
+  void _start(Bridge inner, String label) {
+    final guard = GuardedBridge(inner, takeSnapshot: () async {
+      final s = await Snapshot.take(inner);
+      await s.save('${widget.dataDir}/snapshots/${Snapshot.fileNameFor(s.takenAt)}');
     });
+    final app = AppState(bridge: guard, undo: UndoLog('${widget.dataDir}/undo'), bridgeLabel: label);
+    setState(() {
+      _app = app;
+      _needsPairing = false;
+    });
+    app.load().then((_) => app.listen());
+  }
+
+  Future<void> _paired(BridgeConfig c) async {
+    await _store.save(c);
+    _start(LocalBridge(c), 'Hue Bridge');
+  }
+
+  static Future<List<String>> _discover() async {
+    final found = await BridgeDiscoveryRepo.discoverBridges(method: BridgeDiscoveryMethod.mdns);
+    return [for (final b in found) b.ipAddress];
+  }
+
+  static Future<String?> _pair(String ip) async {
+    final bridge = await BridgeDiscoveryRepo.firstContact(bridgeIpAddr: ip);
+    return bridge?.applicationKey;
   }
 
   @override
-  Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
-    return Scaffold(
-      appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
-      ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
-        child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: .center,
-          children: [
-            const Text('You have pushed the button this many times:'),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-          ],
-        ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => MaterialApp(
+        title: appName,
+        debugShowCheckedModeBanner: false,
+        theme: appTheme(),
+        home: _app != null
+            ? Shell(state: _app!)
+            : _needsPairing
+                ? PairingScreen(
+                    onPaired: _paired,
+                    discover: _discover,
+                    pair: _pair,
+                    keyFileHint: _keyFileHint,
+                    loadKeyFile: BridgeConfig.fromFile,
+                  )
+                : const Scaffold(body: Center(child: CircularProgressIndicator())),
+      );
 }

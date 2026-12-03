@@ -1,0 +1,33 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hue_setup/core/bridge/fake_bridge.dart';
+import 'package:hue_setup/core/changes/undo_history.dart';
+import 'package:hue_setup/core/safety/write_guard.dart';
+import 'package:hue_setup/ui/app_state.dart';
+import 'package:hue_setup/ui/shell.dart';
+import 'package:hue_setup/ui/theme.dart';
+
+import 'fixture.dart';
+
+/// App state on a fake bridge loaded with the fixture.
+Future<(AppState, FakeBridge)> fakeApp({List<Map<String, dynamic>>? resources}) async {
+  final fake = FakeBridge(resources ?? loadFixture());
+  final dir = await createTempDir();
+  final s = AppState(
+    bridge: GuardedBridge(fake, takeSnapshot: () async {}),
+    undo: UndoLog('${dir.path}/undo'),
+  );
+  await s.load();
+  return (s, fake);
+}
+
+Future<AppState> pumpApp(WidgetTester t, {Section section = Section.lights}) async {
+  t.view.physicalSize = const Size(1600, 1100);
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  final (s, _) = await t.runAsync(() => fakeApp()) as (AppState, FakeBridge);
+  s.section = section;
+  await t.pumpWidget(MaterialApp(theme: appTheme(), home: Shell(state: s)));
+  await t.pump();
+  return s;
+}
