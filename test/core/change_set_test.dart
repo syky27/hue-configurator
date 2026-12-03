@@ -1,0 +1,131 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hue_setup/core/bridge/fake_bridge.dart';
+import 'package:hue_setup/core/changes/change_set.dart';
+import 'package:hue_setup/core/changes/undo_history.dart';
+import 'package:hue_setup/core/home/home.dart';
+import 'package:hue_setup/core/programs/switch_program.dart';
+import 'package:hue_setup/core/safety/write_guard.dart';
+
+import '../support/fixture.dart';
+
+void main() {
+  late FakeBridge fake;
+  late GuardedBridge b;
+  late Home h;
+  late UndoHistory undo;
+  late Directory dir;
+
+  setUp(() async {
+    fake = FakeBridge(loadFixture());
+    b = GuardedBridge(fake, takeSnapshot: () async {});
+    await b.enableWrites();
+    h = Home(await fake.getAll());
+    dir = await createTempDir();
+    undo = UndoHistory(dir.path);
+  });
+
+  SwitchRow sw(String n) => h.switches().firstWhere((s) => s.name == n);
+  GroupRow room(String n) => h.rooms().firstWhere((r) => r.name == n);
+
+  test('rename writes device and program names', () async {
+    final s = sw('Hallway Kids Switch');
+    final cs = ChangeSet()..add(RenameDevice(s.deviceId, 'Hallway Kids Switch', programId: s.programId));
+    final r = await cs.apply(b, h, undo);
+    expect(r.failed, isEmpty);
+    expect((await fake.get('behavior_instance', s.programId!))!['metadata']['name'], 'Hallway Kids Switch');
+    expect(cs.pending, isEmpty);
+  });
+
+  test('move writes source and target room children', () async {
+    final lamp = h.lights().firstWhere((l) => l.name == 'Hue white lamp 1');
+    final cs = ChangeSet()..add(MoveToRoom([lamp.deviceId], room('Kitchen').id));
+    await cs.apply(b, h, undo);
+    final kitchen = await fake.get('room', room('Kitchen').id);
+    final living = await fake.get('room', room('Living room').id);
+    expect((kitchen!['children'] as List).map((c) => c['rid']), contains(lamp.deviceId));
+    expect((living!['children'] as List).map((c) => c['rid']), isNot(contains(lamp.deviceId)));
+    expect(fake.writes.first.id, room('Living room').id); // losing room first
+  });
+
+  test('two moves in one set build on each other', () async {
+    final a = h.lights().firstWhere((l) => l.name == 'Hue Essential spot 1');
+    final c = h.lights().firstWhere((l) => l.name == 'Hue Essential spot 2');
+    final cs = ChangeSet()
+      ..add(MoveToRoom([a.deviceId], room('Kitchen').id))
+      ..add(MoveToRoom([c.deviceId], room('Kitchen').id));
+    await cs.apply(b, h, undo);
+    final kids = (await fake.get('room', room('Kitchen').id))!['children'] as List;
+    expect(kids.map((x) => x['rid']), containsAll([a.deviceId, c.deviceId]));
+  });
+
+  test('apply records undo before writing and undo restores renamed device', () async {
+    final d = h.devices().firstWhere((d) => d.name == 'K1');
+    final r = await (ChangeSet()..add(RenameDevice(d.id, 'Kitchen spot 1'))).apply(b, h, undo);
+    expect((await undo.list()).single.summary, contains('Kitchen spot 1'));
+    expect(await undo.undo(r.undoEntryId!, b), isEmpty);
+    expect((await fake.get('device', d.id))!['metadata']['name'], 'K1');
+  });
+
+  test('undo of a create deletes', () async {
+    final rs = loadFixture();
+    final target = findNamed(rs, 'device', 'Hue wall switch module 12');
+    rs.removeWhere((r) => r['type'] == 'behavior_instance' && r['configuration']['device']?['rid'] == target['id']);
+    fake = FakeBridge(rs);
+    b = GuardedBridge(fake, takeSnapshot: () async {});
+    await b.enableWrites();
+    h = Home(rs);
+    final paste = pasteProgram(source: sw('Hallway Entrance Switch'), target: sw('Hue wall switch module 12'), h: h);
+    final r = await (ChangeSet()
+          ..add(WriteProgram(null, paste.configuration, scriptId: accessoriesScriptId(h)!, name: 'Hue wall switch module 12')))
+        .apply(b, h, undo);
+    final created = (await fake.getAll()).where((x) => x['type'] == 'behavior_instance').length;
+    expect(created, 15);
+    await undo.undo(r.undoEntryId!, b);
+    expect((await fake.getAll()).where((x) => x['type'] == 'behavior_instance').length, 14);
+  });
+
+  test('partial failure reports written and failed ops', () async {
+    final k1 = h.devices().firstWhere((d) => d.name == 'K1').id;
+    final k2 = h.devices().firstWhere((d) => d.name == 'K2').id;
+    final k3 = h.devices().firstWhere((d) => d.name == 'K3').id;
+    fake.failAfter(1);
+    final r = await (ChangeSet()
+          ..add(RenameDevice(k1, 'a'))
+          ..add(RenameDevice(k2, 'b'))
+          ..add(RenameDevice(k3, 'c')))
+        .apply(b, h, undo);
+    expect(r.written.length, 1);
+    expect(r.failed.length, 2);
+    expect(r.undoEntryId, isNotNull);
+  });
+
+  test('stale resource blocks apply', () async {
+    final d = h.devices().firstWhere((d) => d.name == 'K1');
+    await fake.put('device', d.id, {'metadata': {'name': 'Renamed in Hue app'}});
+    fake.writes.clear();
+    final cs = ChangeSet()..add(RenameDevice(d.id, 'Kitchen spot 1'));
+    final r = await cs.apply(b, h, undo);
+    expect(r.staleReason, contains('K1'));
+    expect(fake.writes, isEmpty);
+    expect(cs.pending.length, 1);
+  });
+
+  test('apply refused while writes disabled', () async {
+    b.disableWrites();
+    final cs = ChangeSet()..add(RenameDevice(h.devices().first.id, 'x'));
+    final r = await cs.apply(b, h, undo);
+    expect(r.blockedReason, isNotNull);
+    expect(fake.writes, isEmpty);
+    expect(cs.pending.length, 1);
+  });
+
+  test('zone membership adds lights', () async {
+    final zone = h.zones().firstWhere((z) => z.name == 'Strips');
+    final lamp = h.lights().firstWhere((l) => l.name == 'Hue white lamp 1');
+    await (ChangeSet()..add(SetZoneMembership([lamp.lightId], zone.id, true))).apply(b, h, undo);
+    final z = await fake.get('zone', zone.id);
+    expect((z!['children'] as List).map((c) => c['rid']), contains(lamp.lightId));
+  });
+}
