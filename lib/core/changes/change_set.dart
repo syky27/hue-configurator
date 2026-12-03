@@ -1,4 +1,3 @@
-import '../bridge/bridge.dart';
 import '../home/home.dart';
 import '../safety/restore.dart';
 import '../safety/write_guard.dart';
@@ -106,14 +105,14 @@ class SetZoneMembership extends Change {
 
 class WriteProgram extends Change {
   WriteProgram(this.programId, this.configuration, {required this.scriptId, required this.name, String? summary})
-      : _summary = summary;
+      : customSummary = summary;
   final String? programId;
   final Map<String, dynamic> configuration;
   final String scriptId;
   final String name;
-  final String? _summary;
+  final String? customSummary;
   @override
-  String get summary => _summary ?? '${programId == null ? 'New program for' : 'Program of'} “$name”';
+  String get summary => customSummary ?? '${programId == null ? 'New program for' : 'Program of'} “$name”';
   @override
   List<Op> ops(Home h) => [
         programId != null
