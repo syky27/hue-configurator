@@ -26,7 +26,7 @@ class Pill extends StatelessWidget {
         decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (icon != null) ...[Icon(icon, size: 16, color: fg), const SizedBox(width: 6)],
-          Text(text, style: TextStyle(color: fg, fontWeight: FontWeight.w500)),
+          Flexible(child: Text(text, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontWeight: FontWeight.w500))),
         ]),
       );
 }
