@@ -1,0 +1,73 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'bridge.dart';
+
+typedef WriteRecord = ({String method, String type, String id, Map<String, dynamic>? body});
+
+/// In-memory bridge for tests and the `--fake` demo mode. Writes change only
+/// this copy and are announced on [events] like the real event stream.
+class FakeBridge implements Bridge {
+  FakeBridge(List<Map<String, dynamic>> resources)
+      : _rs = {for (final r in resources) r['id'] as String: jsonCopy(r)};
+
+  final Map<String, Map<String, dynamic>> _rs;
+  final List<WriteRecord> writes = [];
+  final _events = StreamController<List<Map<String, dynamic>>>.broadcast();
+  int? _failIn;
+
+  /// The write after `n` successful ones throws [BridgeError].
+  void failAfter(int n) => _failIn = n;
+
+  void _write(String method, String type, String id, Map<String, dynamic>? body) {
+    if (_failIn != null) {
+      if (_failIn == 0) throw BridgeError('fake failure on $method $type/$id');
+      _failIn = _failIn! - 1;
+    }
+    writes.add((method: method, type: type, id: id, body: body == null ? null : jsonCopy(body)));
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> getAll() async => _rs.values.map(jsonCopy).toList();
+
+  @override
+  Future<Map<String, dynamic>?> get(String type, String id) async {
+    final r = _rs[id];
+    return r != null && r['type'] == type ? jsonCopy(r) : null;
+  }
+
+  @override
+  Future<void> put(String type, String id, Map<String, dynamic> body) async {
+    final r = _rs[id];
+    if (r == null || r['type'] != type) throw BridgeError('$type/$id not found');
+    _write('PUT', type, id, body);
+    deepMerge(r, body);
+    _events.add([{...jsonCopy(body), 'id': id, 'type': type, '_event': 'update'}]);
+  }
+
+  @override
+  Future<String> post(String type, Map<String, dynamic> body) async {
+    final id = _uuid();
+    _write('POST', type, id, body);
+    _rs[id] = {...jsonCopy(body), 'id': id, 'type': type};
+    _events.add([{...jsonCopy(_rs[id]!), '_event': 'add'}]);
+    return id;
+  }
+
+  @override
+  Future<void> delete(String type, String id) async {
+    if (_rs[id]?['type'] != type) throw BridgeError('$type/$id not found');
+    _write('DELETE', type, id, null);
+    _rs.remove(id);
+    _events.add([{'id': id, 'type': type, '_event': 'delete'}]);
+  }
+
+  @override
+  Stream<List<Map<String, dynamic>>> events() => _events.stream;
+
+  static final _rnd = Random();
+  static String _uuid() {
+    String h(int n) => List.generate(n, (_) => _rnd.nextInt(16).toRadixString(16)).join();
+    return '${h(8)}-${h(4)}-4${h(3)}-a${h(3)}-${h(12)}';
+  }
+}
