@@ -37,7 +37,7 @@ dart run bin/restore.dart --snapshot backups/<file>.json --bridge-config bridge.
 dart run bin/restore.dart --snapshot backups/<file>.json --bridge-config bridge.json --apply  # asks first
 ```
 
-Restore puts back names, rooms, zones, switch and motion programs and motion settings. It does not switch motion areas on or off, and it never touches light state.
+Restore puts back names, rooms, zones, switch and motion programs and motion settings. By default it does not switch programs or motion areas on or off (`--include-toggles`), does not delete anything created after the snapshot (`--delete-new`), and it never touches light state.
 
 ## Develop
 

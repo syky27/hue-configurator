@@ -1,7 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hue_setup/core/bridge/sse.dart';
 
-const _two = ': hi\n\n'
+const _two =
+    ': hi\n\n'
     'id: 1:0\n'
     'data: [{"creationtime":"x","data":[{"id":"a","type":"light","on":{"on":true}}],"id":"e1","type":"update"},'
     '{"creationtime":"x","data":[{"id":"b","type":"device"}],"id":"e2","type":"delete"}]\n\n';

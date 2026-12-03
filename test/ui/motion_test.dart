@@ -11,12 +11,21 @@ void main() {
   testWidgets('shows hallway area with 7 slots and sensor lights', (t) async {
     await pumpApp(t, section: Section.motion);
     expect(find.text('Hallway MotionAware area'), findsWidgets);
-    expect(find.byWidgetPredicate((w) => w.key is ValueKey && '${(w.key as ValueKey).value}'.startsWith('slot-row-')), findsNWidgets(7));
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w.key is ValueKey &&
+            '${(w.key as ValueKey).value}'.startsWith('slot-row-'),
+      ),
+      findsNWidgets(7),
+    );
     expect(find.text('Hue color lamp 1'), findsOneWidget);
     expect(find.text('Motion 17 Evening'), findsOneWidget);
   });
 
-  testWidgets('sensitivity change adds a convenience_area_motion update', (t) async {
+  testWidgets('sensitivity change adds a convenience_area_motion update', (
+    t,
+  ) async {
     final s = await pumpApp(t, section: Section.motion);
     final slider = t.widget<Slider>(find.byKey(const ValueKey('sensitivity')));
     slider.onChanged!(3);
@@ -24,7 +33,9 @@ void main() {
     await t.pump();
     final c = s.changes.pending.single as UpdateResource;
     expect(c.type, 'convenience_area_motion');
-    expect(c.body, {'sensitivity': {'sensitivity': 3}});
+    expect(c.body, {
+      'sensitivity': {'sensitivity': 3},
+    });
     expect(find.text('Sensitivity · 3 of 4'.toUpperCase()), findsOneWidget);
   });
 
@@ -35,8 +46,13 @@ void main() {
     await t.tap(find.text('Relax').last);
     await t.pumpAndSettle();
     final w = s.changes.pending.single as WriteProgram;
-    final relax = s.home.scenesIn(s.home.motionAreas().single.roomId).firstWhere((x) => x['metadata']['name'] == 'Relax')['id'];
-    expect(jsonEncode(w.configuration['motion']['when']['timeslots'][3]), contains(relax));
+    final relax = s.home
+        .scenesIn(s.home.motionAreas().single.roomId)
+        .firstWhere((x) => x['metadata']['name'] == 'Relax')['id'];
+    expect(
+      jsonEncode(w.configuration['motion']['when']['timeslots'][3]),
+      contains(relax),
+    );
     expect(find.text('Relax'), findsWidgets);
   });
 

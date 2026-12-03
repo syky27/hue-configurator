@@ -18,7 +18,10 @@ void main() {
   });
 
   test('zones count lights', () {
-    expect(h.zones().firstWhere((z) => z.name == 'Living Kitchen').lightCount, 26);
+    expect(
+      h.zones().firstWhere((z) => z.name == 'Living Kitchen').lightCount,
+      26,
+    );
   });
 
   test('light rows carry zones and model', () {
@@ -35,7 +38,9 @@ void main() {
   });
 
   test('module 11 is dual rocker with buttons 1 and 2', () {
-    final m = h.switches().firstWhere((x) => x.name == 'Hue wall switch module 11');
+    final m = h.switches().firstWhere(
+      (x) => x.name == 'Hue wall switch module 11',
+    );
     expect(m.mode, 'switch_dual_rocker');
     expect(m.buttonIds.keys.toSet(), {1, 2});
   });
@@ -47,8 +52,17 @@ void main() {
   });
 
   test('program name mismatches are 4', () {
-    final names = h.switches().where((s) => s.programNameMismatch).map((s) => s.name).toSet();
-    expect(names, {'Hallway Kids Switch', 'Master Bedroom Middle Switch', 'Master Bedroom Bed Switch', 'Hallway Master Bedroom Switch'});
+    final names = h
+        .switches()
+        .where((s) => s.programNameMismatch)
+        .map((s) => s.name)
+        .toSet();
+    expect(names, {
+      'Hallway Kids Switch',
+      'Master Bedroom Middle Switch',
+      'Master Bedroom Bed Switch',
+      'Hallway Master Bedroom Switch',
+    });
   });
 
   test('Hue white lamp 1 has connectivity issue', () {
@@ -79,7 +93,12 @@ void main() {
   test('apply update event renames device', () {
     final id = h.devices().firstWhere((d) => d.name == 'K1').id;
     final h2 = h.apply([
-      {'id': id, 'type': 'device', 'metadata': {'name': 'Kitchen spot 1'}, '_event': 'update'}
+      {
+        'id': id,
+        'type': 'device',
+        'metadata': {'name': 'Kitchen spot 1'},
+        '_event': 'update',
+      },
     ]);
     expect(h2.nameOf(id), 'Kitchen spot 1');
     expect(h.nameOf(id), 'K1');
@@ -87,11 +106,23 @@ void main() {
 
   test('apply delete event removes resource', () {
     final id = h.switches().first.programId!;
-    expect(h.apply([{'id': id, 'type': 'behavior_instance', '_event': 'delete'}]).byId(id), isNull);
+    expect(
+      h
+          .apply([
+            {'id': id, 'type': 'behavior_instance', '_event': 'delete'},
+          ])
+          .byId(id),
+      isNull,
+    );
   });
 
   test('scenesIn lists scenes of a room by name', () {
-    expect(h.scenesIn(room('Kids bedroom').id).map((s) => s['metadata']['name']).toSet(),
-        {'Concentrate', 'Energize', 'Nightlight', 'Read', 'Relax'});
+    expect(
+      h
+          .scenesIn(room('Kids bedroom').id)
+          .map((s) => s['metadata']['name'])
+          .toSet(),
+      {'Concentrate', 'Energize', 'Nightlight', 'Read', 'Relax'},
+    );
   });
 }

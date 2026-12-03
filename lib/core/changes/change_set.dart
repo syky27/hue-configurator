@@ -247,8 +247,8 @@ class ChangeSet {
         );
       }
       if (!jsonEquals(
-        restorablePart(live, withMotionToggles: true),
-        restorablePart(seen, withMotionToggles: true),
+        restorablePart(live, withToggles: true),
+        restorablePart(seen, withToggles: true),
       )) {
         return ApplyResult(
           staleReason:

@@ -18,11 +18,17 @@ void main() {
 
     await t.tap(find.text('Undo history'));
     await settleIo(t);
-    expect(find.textContaining('Rename “K1” → “Kitchen spot 1”'), findsOneWidget);
+    expect(
+      find.textContaining('Rename “K1” → “Kitchen spot 1”'),
+      findsOneWidget,
+    );
     await t.tap(find.widgetWithText(TextButton, 'Undo'));
     await settleIo(t);
     expect(find.textContaining('Put back device “K1”'), findsOneWidget);
-    expect(s.home.nameOf(d.id), 'Kitchen spot 1'); // nothing written before confirming
+    expect(
+      s.home.nameOf(d.id),
+      'Kitchen spot 1',
+    ); // nothing written before confirming
     await t.tap(find.widgetWithText(FilledButton, 'Undo'));
     await settleIo(t);
     expect(s.home.nameOf(d.id), 'K1');

@@ -23,7 +23,10 @@ void main() {
     final s = await pumpApp(t);
     await t.tap(find.text('Allow changes'));
     await t.pumpAndSettle();
-    expect(find.textContaining('snapshot of your whole bridge'), findsOneWidget);
+    expect(
+      find.textContaining('snapshot of your whole bridge'),
+      findsOneWidget,
+    );
     await t.tap(find.text('Cancel'));
     await t.pumpAndSettle();
     expect(s.bridge.writesEnabled, isFalse);

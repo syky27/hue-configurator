@@ -10,7 +10,9 @@ import 'package:hue_setup/ui/theme.dart';
 import 'fixture.dart';
 
 /// App state on a fake bridge loaded with the fixture.
-Future<(AppState, FakeBridge)> fakeApp({List<Map<String, dynamic>>? resources}) async {
+Future<(AppState, FakeBridge)> fakeApp({
+  List<Map<String, dynamic>>? resources,
+}) async {
   final fake = FakeBridge(resources ?? loadFixture());
   final dir = await createTempDir();
   final s = AppState(
@@ -21,13 +23,24 @@ Future<(AppState, FakeBridge)> fakeApp({List<Map<String, dynamic>>? resources}) 
   return (s, fake);
 }
 
-Future<AppState> pumpApp(WidgetTester t, {Section section = Section.lights, List<Map<String, dynamic>>? resources}) async {
+Future<AppState> pumpApp(
+  WidgetTester t, {
+  Section section = Section.lights,
+  List<Map<String, dynamic>>? resources,
+}) async {
   t.view.physicalSize = const Size(1600, 1100);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
-  final (s, _) = await t.runAsync(() => fakeApp(resources: resources)) as (AppState, FakeBridge);
+  final (s, _) =
+      await t.runAsync(() => fakeApp(resources: resources))
+          as (AppState, FakeBridge);
   s.section = section;
-  await t.pumpWidget(MaterialApp(theme: appTheme(), home: Shell(state: s)));
+  await t.pumpWidget(
+    MaterialApp(
+      theme: appTheme(),
+      home: Shell(state: s),
+    ),
+  );
   await t.pump();
   return s;
 }
@@ -36,7 +49,9 @@ Future<AppState> pumpApp(WidgetTester t, {Section section = Section.lights, List
 Future<void> settleIo(WidgetTester t) async {
   // pump with time instead of pumpAndSettle: spinners never settle
   for (var i = 0; i < 25; i++) {
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 30)),
+    );
     await t.pump(const Duration(milliseconds: 100));
   }
 }

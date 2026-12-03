@@ -26,7 +26,9 @@ void main() {
   });
 
   test('loads raw bridge response format', () async {
-    File('${dir.path}/raw.json').writeAsStringSync(jsonEncode({'errors': [], 'data': loadFixture()}));
+    File(
+      '${dir.path}/raw.json',
+    ).writeAsStringSync(jsonEncode({'errors': [], 'data': loadFixture()}));
     final s = await Snapshot.load('${dir.path}/raw.json');
     expect(s.resources.length, 438);
   });
@@ -34,6 +36,12 @@ void main() {
   test('take reads every resource from bridge', () async {
     final s = await Snapshot.take(FakeBridge(loadFixture()));
     expect(s.resources.length, 438);
-    expect(s.find('device', s.resources.firstWhere((r) => r['type'] == 'device')['id']), isNotNull);
+    expect(
+      s.find(
+        'device',
+        s.resources.firstWhere((r) => r['type'] == 'device')['id'],
+      ),
+      isNotNull,
+    );
   });
 }

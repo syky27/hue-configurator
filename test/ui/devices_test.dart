@@ -7,7 +7,12 @@ import '../support/app.dart';
 
 void main() {
   List<String> rowNames(WidgetTester t) => t
-      .widgetList<Text>(find.descendant(of: find.byKey(const ValueKey('device-rows')), matching: find.byKey(const ValueKey('device-name'))))
+      .widgetList<Text>(
+        find.descendant(
+          of: find.byKey(const ValueKey('device-rows')),
+          matching: find.byKey(const ValueKey('device-name')),
+        ),
+      )
       .map((x) => x.data!)
       .toList();
 
@@ -26,7 +31,9 @@ void main() {
     expect(rowNames(t), ['Hue white lamp 1']);
   });
 
-  testWidgets('remove asks for confirmation with cannot-be-undone text', (t) async {
+  testWidgets('remove asks for confirmation with cannot-be-undone text', (
+    t,
+  ) async {
     await pumpApp(t, section: Section.devices);
     await t.tap(find.text('Hue white lamp 1'));
     await t.pump();

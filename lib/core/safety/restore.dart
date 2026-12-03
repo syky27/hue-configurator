@@ -52,12 +52,12 @@ const restorableTypes = {
 /// Types restore may delete when the app created them.
 const _deletableTypes = {'behavior_instance', 'room', 'zone'};
 
-/// `withMotionToggles`: include the on/off of motion areas. Off by default,
-/// because schedules and the Hue app switch motion areas on and off at runtime
-/// and restoring that blindly could turn motion (and so lights) back on.
+/// `withToggles`: include the on/off of motion areas and programs. Off by
+/// default, because schedules and the Hue app switch these on and off at
+/// runtime and restoring that blindly could turn motion (and so lights) back on.
 Map<String, dynamic> restorablePart(
   Map<String, dynamic> r, {
-  bool withMotionToggles = false,
+  bool withToggles = false,
 }) {
   final m = (r['metadata'] as Map?) ?? const {};
   switch (r['type']) {
@@ -70,7 +70,7 @@ Map<String, dynamic> restorablePart(
       };
     case 'behavior_instance':
       return {
-        'enabled': r['enabled'],
+        if (withToggles) 'enabled': r['enabled'],
         'configuration': r['configuration'],
         'metadata': {'name': m['name']},
       };
@@ -84,19 +84,16 @@ Map<String, dynamic> restorablePart(
         'children': r['children'],
       };
     case 'motion_area_configuration':
-      return {
-        if (withMotionToggles) 'enabled': r['enabled'],
-        'name': r['name'],
-      };
+      return {if (withToggles) 'enabled': r['enabled'], 'name': r['name']};
     case 'convenience_area_motion':
       return {
-        if (withMotionToggles) 'enabled': r['enabled'],
+        if (withToggles) 'enabled': r['enabled'],
         'sensitivity': {'sensitivity': r['sensitivity']?['sensitivity']},
         if (r['algorithm_mode'] != null) 'algorithm_mode': r['algorithm_mode'],
       };
     case 'security_area_motion':
       return {
-        if (withMotionToggles) 'enabled': r['enabled'],
+        if (withToggles) 'enabled': r['enabled'],
         'sensitivity': {'sensitivity': r['sensitivity']?['sensitivity']},
       };
   }
@@ -137,10 +134,21 @@ RestorePlan planRestore(
   List<Map<String, dynamic>> target,
   List<Map<String, dynamic>> live, {
   Set<String>? onlyIds,
-  bool includeMotionToggles = false,
+  bool includeToggles = false,
+  bool deleteNew = false,
 }) {
+  // Only programs of the script this app edits (switches and motion areas).
+  final scriptId = target
+      .where(
+        (r) =>
+            r['type'] == 'behavior_script' &&
+            r['metadata']?['name'] == 'Hue Accessories',
+      )
+      .map((r) => r['id'])
+      .firstOrNull;
   bool inScope(Map<String, dynamic> r) =>
       restorableTypes.contains(r['type']) &&
+      (r['type'] != 'behavior_instance' || r['script_id'] == scriptId) &&
       (onlyIds == null || onlyIds.contains(r['id']));
   final liveById = {for (final r in live) r['id'] as String: r};
   final targetIds = {for (final r in target) r['id'] as String};
@@ -162,7 +170,7 @@ RestorePlan planRestore(
   }
 
   for (final t in target.where(inScope)) {
-    final want = restorablePart(t, withMotionToggles: includeMotionToggles);
+    final want = jsonCopy(restorablePart(t, withToggles: includeToggles));
     final l = liveById[t['id']];
     if (l == null) {
       if (t['type'] == 'behavior_instance') {
@@ -179,10 +187,23 @@ RestorePlan planRestore(
       }
       continue;
     }
-    if (jsonEquals(
-      want,
-      restorablePart(l, withMotionToggles: includeMotionToggles),
-    )) {
+    if (want['children'] is List) {
+      final kids = want['children'] as List;
+      final gone = [
+        for (final c in kids)
+          if (!liveById.containsKey(c['rid'])) c['rid'] as String,
+      ];
+      if (gone.isNotEmpty) {
+        want['children'] = [
+          for (final c in kids)
+            if (liveById.containsKey(c['rid'])) c,
+        ];
+        warnings.add(
+          '${_label(t)}: ${gone.join(', ')} no longer on the bridge; restored the other members.',
+        );
+      }
+    }
+    if (jsonEquals(want, restorablePart(l, withToggles: includeToggles))) {
       continue;
     }
     if (!refsOk(want, t)) continue;
@@ -199,7 +220,9 @@ RestorePlan planRestore(
   }
 
   for (final l in live.where(inScope)) {
-    if (!targetIds.contains(l['id']) && _deletableTypes.contains(l['type'])) {
+    if (deleteNew &&
+        !targetIds.contains(l['id']) &&
+        _deletableTypes.contains(l['type'])) {
       deletes.add(
         DeleteStep(
           l['type'] as String,

@@ -20,7 +20,9 @@ void main() {
     final rs = loadFixture();
     final dev = findNamed(rs, 'device', 'Hue wall switch module 10');
     final b = FakeBridge(rs);
-    await b.put('device', dev['id'], {'metadata': {'name': 'Kids door'}});
+    await b.put('device', dev['id'], {
+      'metadata': {'name': 'Kids door'},
+    });
     final after = await b.get('device', dev['id']);
     expect(after!['metadata']['name'], 'Kids door');
     expect(after['metadata']['archetype'], dev['metadata']['archetype']);
@@ -30,13 +32,20 @@ void main() {
 
   test('post adds and returns id', () async {
     final b = FakeBridge(loadFixture());
-    final id = await b.post('behavior_instance', {'enabled': true, 'configuration': {}});
-    expect((await b.get('behavior_instance', id))!['type'], 'behavior_instance');
+    final id = await b.post('behavior_instance', {
+      'enabled': true,
+      'configuration': {},
+    });
+    expect(
+      (await b.get('behavior_instance', id))!['type'],
+      'behavior_instance',
+    );
   });
 
   test('delete removes resource', () async {
     final rs = loadFixture();
-    final id = rs.firstWhere((r) => r['type'] == 'behavior_instance')['id'] as String;
+    final id =
+        rs.firstWhere((r) => r['type'] == 'behavior_instance')['id'] as String;
     final b = FakeBridge(rs);
     await b.delete('behavior_instance', id);
     expect(await b.get('behavior_instance', id), isNull);
@@ -46,8 +55,15 @@ void main() {
     final rs = loadFixture();
     final id = rs.firstWhere((r) => r['type'] == 'device')['id'] as String;
     final b = FakeBridge(rs)..failAfter(1);
-    await b.put('device', id, {'metadata': {'name': 'a'}});
-    expect(() => b.put('device', id, {'metadata': {'name': 'b'}}), throwsA(isA<BridgeError>()));
+    await b.put('device', id, {
+      'metadata': {'name': 'a'},
+    });
+    expect(
+      () => b.put('device', id, {
+        'metadata': {'name': 'b'},
+      }),
+      throwsA(isA<BridgeError>()),
+    );
   });
 
   test('getAll returns copies, not live state', () async {

@@ -10,12 +10,16 @@ void main() {
     await t.pump();
   }
 
-  String idOf(s, String name) => s.home.lights().firstWhere((l) => l.name == name).deviceId;
+  String idOf(s, String name) =>
+      s.home.lights().firstWhere((l) => l.name == name).deviceId;
 
   testWidgets('living room lists 10 lights', (t) async {
     await pumpApp(t);
     await openRoom(t, 'Living room');
-    expect(find.byKey(const ValueKey('light-rows')).evaluate().isNotEmpty, isTrue);
+    expect(
+      find.byKey(const ValueKey('light-rows')).evaluate().isNotEmpty,
+      isTrue,
+    );
     expect(find.textContaining('Hue Essential spot'), findsNWidgets(9));
     expect(find.text('Hue white lamp 1'), findsOneWidget);
   });
@@ -38,8 +42,12 @@ void main() {
   testWidgets('move selected lights adds MoveToRoom', (t) async {
     final s = await pumpApp(t);
     await openRoom(t, 'Living room');
-    await t.tap(find.byKey(ValueKey('check-${idOf(s, 'Hue Essential spot 7')}')));
-    await t.tap(find.byKey(ValueKey('check-${idOf(s, 'Hue Essential spot 8')}')));
+    await t.tap(
+      find.byKey(ValueKey('check-${idOf(s, 'Hue Essential spot 7')}')),
+    );
+    await t.tap(
+      find.byKey(ValueKey('check-${idOf(s, 'Hue Essential spot 8')}')),
+    );
     await t.pump();
     expect(find.text('2 selected'), findsOneWidget);
     await t.tap(find.text('Move to room'));
@@ -54,7 +62,11 @@ void main() {
   testWidgets('rename in sequence names Kitchen spot 1..3', (t) async {
     final s = await pumpApp(t);
     await openRoom(t, 'Living room');
-    for (final n in ['Hue Essential spot 1', 'Hue Essential spot 2', 'Hue Essential spot 3']) {
+    for (final n in [
+      'Hue Essential spot 1',
+      'Hue Essential spot 2',
+      'Hue Essential spot 3',
+    ]) {
       await t.tap(find.byKey(ValueKey('check-${idOf(s, n)}')));
     }
     await t.pump();
@@ -63,7 +75,11 @@ void main() {
     await t.enterText(find.byKey(const ValueKey('seq-base')), 'Kitchen spot');
     await t.tap(find.text('Rename 3'));
     await t.pumpAndSettle();
-    expect(s.changes.pending.map((c) => (c as RenameDevice).newName), ['Kitchen spot 1', 'Kitchen spot 2', 'Kitchen spot 3']);
+    expect(s.changes.pending.map((c) => (c as RenameDevice).newName), [
+      'Kitchen spot 1',
+      'Kitchen spot 2',
+      'Kitchen spot 3',
+    ]);
   });
 
   testWidgets('apply shows result summary', (t) async {
@@ -87,7 +103,9 @@ void main() {
   testWidgets('blink is disabled while read-only', (t) async {
     final s = await pumpApp(t);
     await openRoom(t, 'Living room');
-    final b = t.widget<IconButton>(find.byKey(ValueKey('blink-${idOf(s, 'Hue white lamp 1')}')));
+    final b = t.widget<IconButton>(
+      find.byKey(ValueKey('blink-${idOf(s, 'Hue white lamp 1')}')),
+    );
     expect(b.onPressed, isNull);
   });
 }

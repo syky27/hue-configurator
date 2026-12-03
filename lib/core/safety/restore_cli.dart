@@ -26,13 +26,29 @@ Future<int> runRestore(
               defaultsTo: '$home/.config/hue-agentic/bridge.json',
             )
             ..addFlag('apply', negatable: false)
-            ..addFlag('yes', negatable: false))
+            ..addFlag('yes', negatable: false)
+            ..addFlag(
+              'delete-new',
+              negatable: false,
+              help:
+                  'Also delete programs, rooms and zones created after the snapshot',
+            )
+            ..addFlag(
+              'include-toggles',
+              negatable: false,
+              help: 'Also restore on/off of programs and motion areas',
+            ))
           .parse(argv);
   final b =
       bridge ??
       LocalBridge(BridgeConfig.fromFile(a['bridge-config'] as String));
   final snap = await Snapshot.load(a['snapshot'] as String);
-  final plan = planRestore(snap.resources, await b.getAll());
+  final plan = planRestore(
+    snap.resources,
+    await b.getAll(),
+    deleteNew: a['delete-new'] as bool,
+    includeToggles: a['include-toggles'] as bool,
+  );
   final n = plan.steps.length;
   o.writeln(
     'Snapshot from ${snap.takenAt.toLocal()}: $n change${n == 1 ? '' : 's'} to restore.',
