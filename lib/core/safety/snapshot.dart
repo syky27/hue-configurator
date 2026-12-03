@@ -16,22 +16,31 @@ class Snapshot {
     return null;
   }
 
-  static Future<Snapshot> take(Bridge b) async => Snapshot(DateTime.now().toUtc(), await b.getAll());
+  static Future<Snapshot> take(Bridge b) async =>
+      Snapshot(DateTime.now().toUtc(), await b.getAll());
 
   Future<void> save(String path) async {
     final f = File(path);
     await f.parent.create(recursive: true);
     await f.writeAsString('');
     if (!Platform.isWindows) await Process.run('chmod', ['600', path]);
-    await f.writeAsString(jsonEncode({'takenAt': takenAt.toIso8601String(), 'resources': resources}));
+    await f.writeAsString(
+      jsonEncode({
+        'takenAt': takenAt.toIso8601String(),
+        'resources': resources,
+      }),
+    );
   }
 
   /// Reads the app's format or a raw bridge response (`{errors, data}`).
   static Future<Snapshot> load(String path) async {
     final f = File(path);
     final j = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
-    final rs = ((j['resources'] ?? j['data']) as List).cast<Map<String, dynamic>>();
-    final at = j['takenAt'] != null ? DateTime.parse(j['takenAt'] as String) : (await f.lastModified()).toUtc();
+    final rs = ((j['resources'] ?? j['data']) as List)
+        .cast<Map<String, dynamic>>();
+    final at = j['takenAt'] != null
+        ? DateTime.parse(j['takenAt'] as String)
+        : (await f.lastModified()).toUtc();
     return Snapshot(at, rs);
   }
 

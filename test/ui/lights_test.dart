@@ -42,7 +42,7 @@ void main() {
     await t.tap(find.byKey(ValueKey('check-${idOf(s, 'Hue Essential spot 8')}')));
     await t.pump();
     expect(find.text('2 selected'), findsOneWidget);
-    await t.tap(find.text('Move to room ▾'));
+    await t.tap(find.text('Move to room'));
     await t.pumpAndSettle();
     await t.tap(find.text('Kitchen').last);
     await t.pumpAndSettle();

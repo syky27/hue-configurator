@@ -41,7 +41,9 @@ class GuardedBridge implements Bridge {
 
   void _check(String method, String type, String id) {
     if (!_enabled) throw WriteBlocked('changes are not allowed (read-only)');
-    if (type == 'device_software_update') throw WriteBlocked('firmware updates are not started from here');
+    if (type == 'device_software_update') {
+      throw WriteBlocked('firmware updates are not started from here');
+    }
     if (method == 'DELETE' && _neverDelete.contains(type)) {
       throw WriteBlocked('deleting a $type needs a confirmed delete');
     }
@@ -53,7 +55,8 @@ class GuardedBridge implements Bridge {
   @override
   Future<List<Map<String, dynamic>>> getAll() => _inner.getAll();
   @override
-  Future<Map<String, dynamic>?> get(String type, String id) => _inner.get(type, id);
+  Future<Map<String, dynamic>?> get(String type, String id) =>
+      _inner.get(type, id);
   @override
   Stream<List<Map<String, dynamic>>> events() => _inner.events();
 
@@ -78,7 +81,9 @@ class GuardedBridge implements Bridge {
   /// A delete the user confirmed in a dialog. Never allowed in dev mode.
   Future<void> confirmedDelete(String type, String id) async {
     if (!_enabled) throw WriteBlocked('changes are not allowed (read-only)');
-    if (allowList != null) throw WriteBlocked('deleting is disabled in dev mode');
+    if (allowList != null) {
+      throw WriteBlocked('deleting is disabled in dev mode');
+    }
     await _inner.delete(type, id);
   }
 }

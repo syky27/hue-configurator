@@ -21,12 +21,17 @@ class LocalBridge implements Bridge {
     if (res == null) throw BridgeError('no answer from bridge for $what');
     final errors = (res['errors'] as List? ?? const []);
     if (errors.isNotEmpty) {
-      throw BridgeError('$what: ${errors.map((e) => e['description']).join('; ')}');
+      throw BridgeError(
+        '$what: ${errors.map((e) => e['description']).join('; ')}',
+      );
     }
     return res;
   }
 
-  Future<Map<String, dynamic>> _call(String what, Future<Map<String, dynamic>?> Function() f) async {
+  Future<Map<String, dynamic>> _call(
+    String what,
+    Future<Map<String, dynamic>?> Function() f,
+  ) async {
     try {
       return _check(await f(), what);
     } on TimeoutException {
@@ -38,67 +43,88 @@ class LocalBridge implements Bridge {
 
   @override
   Future<List<Map<String, dynamic>>> getAll() async {
-    final res = await _call('GET all', () => HueHttpRepo.get(
-        bridgeIpAddr: config.ip, applicationKey: config.appKey, resourceType: null, token: null));
+    final res = await _call(
+      'GET all',
+      () => HueHttpRepo.get(
+        bridgeIpAddr: config.ip,
+        applicationKey: config.appKey,
+        resourceType: null,
+        token: null,
+      ),
+    );
     return (res['data'] as List).cast<Map<String, dynamic>>();
   }
 
   @override
   Future<Map<String, dynamic>?> get(String type, String id) async {
-    final res = await _call('GET $type/$id', () => HueHttpRepo.get(
+    final res = await _call(
+      'GET $type/$id',
+      () => HueHttpRepo.get(
         bridgeIpAddr: config.ip,
         applicationKey: config.appKey,
         resourceType: null,
         pathToResource: '$type/$id',
-        token: null));
+        token: null,
+      ),
+    );
     final data = (res['data'] as List);
     return data.isEmpty ? null : (data.first as Map).cast<String, dynamic>();
   }
 
   @override
   Future<void> put(String type, String id, Map<String, dynamic> body) => _call(
-      'PUT $type/$id',
-      () => HueHttpRepo.put(
-          bridgeIpAddr: config.ip,
-          applicationKey: config.appKey,
-          resourceType: null,
-          pathToResource: '$type/$id',
-          body: jsonEncode(body),
-          token: null));
+    'PUT $type/$id',
+    () => HueHttpRepo.put(
+      bridgeIpAddr: config.ip,
+      applicationKey: config.appKey,
+      resourceType: null,
+      pathToResource: '$type/$id',
+      body: jsonEncode(body),
+      token: null,
+    ),
+  );
 
   @override
   Future<String> post(String type, Map<String, dynamic> body) async {
     final res = await _call(
-        'POST $type',
-        () => HueHttpRepo.post(
-            bridgeIpAddr: config.ip,
-            applicationKey: config.appKey,
-            resourceType: null,
-            pathToResource: type,
-            body: jsonEncode(body),
-            token: null));
+      'POST $type',
+      () => HueHttpRepo.post(
+        bridgeIpAddr: config.ip,
+        applicationKey: config.appKey,
+        resourceType: null,
+        pathToResource: type,
+        body: jsonEncode(body),
+        token: null,
+      ),
+    );
     return (res['data'] as List).first['rid'] as String;
   }
 
   @override
   Future<void> delete(String type, String id) => _call(
-      'DELETE $type/$id',
-      () => HueHttpRepo.delete(
-          bridgeIpAddr: config.ip,
-          applicationKey: config.appKey,
-          resourceType: null,
-          pathToResource: '$type/$id',
-          token: null));
+    'DELETE $type/$id',
+    () => HueHttpRepo.delete(
+      bridgeIpAddr: config.ip,
+      applicationKey: config.appKey,
+      resourceType: null,
+      pathToResource: '$type/$id',
+      token: null,
+    ),
+  );
 
   /// The bridge's live event stream; reconnects 5 s after a drop.
   @override
   Stream<List<Map<String, dynamic>>> events() async* {
     final client = HttpClient()
       ..badCertificateCallback = (cert, host, port) =>
-          host == config.ip && (cert.issuer.contains('Philips Hue') || cert.issuer.contains('root-bridge'));
+          host == config.ip &&
+          (cert.issuer.contains('Philips Hue') ||
+              cert.issuer.contains('root-bridge'));
     while (true) {
       try {
-        final req = await client.getUrl(Uri.parse('https://${config.ip}/eventstream/clip/v2'));
+        final req = await client.getUrl(
+          Uri.parse('https://${config.ip}/eventstream/clip/v2'),
+        );
         req.headers
           ..set('hue-application-key', config.appKey)
           ..set('Accept', 'text/event-stream');

@@ -5,7 +5,13 @@ import 'scene_match.dart';
 /// One column of the switch table: a button (or the dial) with what a press
 /// and a hold (dial: turning to minimum) do.
 class ButtonColumn {
-  const ButtonColumn(this.label, this.resourceId, this.press, this.hold, this.editable);
+  const ButtonColumn(
+    this.label,
+    this.resourceId,
+    this.press,
+    this.hold,
+    this.editable,
+  );
   final String label;
   final String resourceId;
   final String? press;
@@ -25,7 +31,12 @@ const knownKinds = {
   'action',
 };
 
-const _actionNames = {'all_off': 'All off', 'do_nothing': 'Nothing', 'last_on': 'Last state', 'dim_up': 'Brighter'};
+const _actionNames = {
+  'all_off': 'All off',
+  'do_nothing': 'Nothing',
+  'last_on': 'Last state',
+  'dim_up': 'Brighter',
+};
 
 String? accessoriesScriptId(Home h) {
   for (final s in h.ofType('behavior_script')) {
@@ -62,7 +73,9 @@ String? summarize(Object? value, String target, Home h, {bool rotary = false}) {
       final actions = (v is Map ? v['actions'] : v) as List? ?? const [];
       if (actions.isEmpty) return withTarget('Recall');
       final a = actions.first['action'];
-      if (a is Map && a['recall'] != null) return withTarget(h.nameOf(a['recall']['rid'] as String));
+      if (a is Map && a['recall'] != null) {
+        return withTarget(h.nameOf(a['recall']['rid'] as String));
+      }
       if (rotary && a == 'last_on') return withTarget('Dim');
       return _actionNames[a] ?? a.toString();
   }
@@ -70,7 +83,9 @@ String? summarize(Object? value, String target, Home h, {bool rotary = false}) {
 }
 
 List<ButtonColumn> columnsFor(SwitchRow s, Home h) {
-  final cfg = s.programId == null ? null : (h.byId(s.programId!)?['configuration'] as Map?);
+  final cfg = s.programId == null
+      ? null
+      : (h.byId(s.programId!)?['configuration'] as Map?);
   final buttons = (cfg?['buttons'] as Map?) ?? const {};
   final out = <ButtonColumn>[];
   final controls = s.buttonIds.keys.toList()..sort();
@@ -78,24 +93,38 @@ List<ButtonColumn> columnsFor(SwitchRow s, Home h) {
     final id = s.buttonIds[c]!;
     final e = (buttons[id] as Map?) ?? const {};
     final t = _target(e, h);
-    final hasPress = e['on_short_release'] != null, hasHold = e['on_long_press'] != null;
+    final hasPress = e['on_short_release'] != null,
+        hasHold = e['on_long_press'] != null;
     final press = hasPress ? summarize(e['on_short_release'], t, h) : null;
     final hold = hasHold ? summarize(e['on_long_press'], t, h) : null;
-    out.add(ButtonColumn(
-      s.model.contains('wall switch') ? 'Rocker $c' : 'Button $c',
-      id,
-      hasPress ? press ?? 'Set in the Hue app' : null,
-      hasHold ? hold ?? 'Set in the Hue app' : null,
-      (!hasPress || press != null) && (!hasHold || hold != null),
-    ));
+    out.add(
+      ButtonColumn(
+        s.model.contains('wall switch') ? 'Rocker $c' : 'Button $c',
+        id,
+        hasPress ? press ?? 'Set in the Hue app' : null,
+        hasHold ? hold ?? 'Set in the Hue app' : null,
+        (!hasPress || press != null) && (!hasHold || hold != null),
+      ),
+    );
   }
   if (s.rotaryId != null) {
     final e = ((cfg?['rotaries'] as Map?)?[s.rotaryId] as Map?) ?? const {};
     final t = _target(e, h);
-    final on = e['on_dim_on'] == null ? null : summarize(e['on_dim_on'], t, h, rotary: true);
-    final off = e['on_dim_off'] == null ? null : summarize(e['on_dim_off'], t, h);
-    out.add(ButtonColumn('Dial', s.rotaryId!, on, off == null ? null : 'At minimum: ${off.toLowerCase()}',
-        e['on_dim_on'] == null || on != null));
+    final on = e['on_dim_on'] == null
+        ? null
+        : summarize(e['on_dim_on'], t, h, rotary: true);
+    final off = e['on_dim_off'] == null
+        ? null
+        : summarize(e['on_dim_off'], t, h);
+    out.add(
+      ButtonColumn(
+        'Dial',
+        s.rotaryId!,
+        on,
+        off == null ? null : 'At minimum: ${off.toLowerCase()}',
+        e['on_dim_on'] == null || on != null,
+      ),
+    );
   }
   return out;
 }
@@ -116,20 +145,20 @@ class PasteResult {
 }
 
 String modeLabel(String? mode) => switch (mode) {
-      'switch_single_rocker' => 'single rocker',
-      'switch_dual_rocker' => 'dual rocker',
-      'switch_single_pushbutton' => 'single push button',
-      'switch_dual_pushbutton' => 'dual push button',
-      _ => mode ?? 'unknown mode',
-    };
+  'switch_single_rocker' => 'single rocker',
+  'switch_dual_rocker' => 'dual rocker',
+  'switch_single_pushbutton' => 'single push button',
+  'switch_dual_pushbutton' => 'dual push button',
+  _ => mode ?? 'unknown mode',
+};
 
 /// Skeleton configuration for a switch that has no program yet.
 Map<String, dynamic> emptyConfiguration(SwitchRow s, Home h) => {
-      'device': {'rid': s.deviceId, 'rtype': 'device'},
-      'model_id': h.byId(s.deviceId)?['product_data']?['model_id'],
-      'buttons': <String, dynamic>{},
-      if (s.rotaryId != null) 'rotaries': <String, dynamic>{},
-    };
+  'device': {'rid': s.deviceId, 'rtype': 'device'},
+  'model_id': h.byId(s.deviceId)?['product_data']?['model_id'],
+  'buttons': <String, dynamic>{},
+  if (s.rotaryId != null) 'rotaries': <String, dynamic>{},
+};
 
 /// The source switch's program rewritten for `target`. With
 /// `retargetGroupId`, actions aimed at the source switch's room are aimed at
@@ -141,26 +170,36 @@ PasteResult pasteProgram({
   String? retargetGroupId,
   Map<String, String> sceneOverrides = const {},
 }) {
-  final src = source.programId == null ? null : (h.byId(source.programId!)?['configuration'] as Map<String, dynamic>?);
+  final src = source.programId == null
+      ? null
+      : (h.byId(source.programId!)?['configuration'] as Map<String, dynamic>?);
   String? reason;
   if (src == null) {
     reason = '${source.name} has no program to copy';
   } else if (source.model != target.model) {
-    reason = '${target.name} is a ${target.model}; the source is a ${source.model}';
+    reason =
+        '${target.name} is a ${target.model}; the source is a ${source.model}';
   } else if (source.mode != target.mode) {
-    reason = '${target.name} is a ${modeLabel(target.mode)}; the source is a ${modeLabel(source.mode)}';
+    reason =
+        '${target.name} is a ${modeLabel(target.mode)}; the source is a ${modeLabel(source.mode)}';
   }
-  if (reason != null) return PasteResult(configuration: const {}, incompatibleReason: reason);
+  if (reason != null) {
+    return PasteResult(configuration: const {}, incompatibleReason: reason);
+  }
 
   final cfg = jsonCopy(src!);
   cfg['device'] = {'rid': target.deviceId, 'rtype': 'device'};
   final idMap = {
     for (final c in source.buttonIds.keys)
-      if (target.buttonIds[c] != null) source.buttonIds[c]!: target.buttonIds[c]!,
-    if (source.rotaryId != null && target.rotaryId != null) source.rotaryId!: target.rotaryId!,
+      if (target.buttonIds[c] != null)
+        source.buttonIds[c]!: target.buttonIds[c]!,
+    if (source.rotaryId != null && target.rotaryId != null)
+      source.rotaryId!: target.rotaryId!,
   };
   final retarget = retargetGroupId != null && retargetGroupId != source.roomId;
-  final groupType = retarget ? ((h.byId(retargetGroupId)?['type'] as String?) ?? 'room') : null;
+  final groupType = retarget
+      ? ((h.byId(retargetGroupId)?['type'] as String?) ?? 'room')
+      : null;
   final scenesToMap = <String>{};
 
   Map<String, dynamic> remap(Map entries) {
@@ -176,7 +215,9 @@ PasteResult pasteProgram({
             if (w['group']?['rid'] == source.roomId)
               () {
                 hit = true;
-                return {'group': {'rid': retargetGroupId, 'rtype': groupType}};
+                return {
+                  'group': {'rid': retargetGroupId, 'rtype': groupType},
+                };
               }()
             else
               w,
@@ -196,13 +237,20 @@ PasteResult pasteProgram({
 
   var match = SceneMatch(const {}, const []);
   if (scenesToMap.isNotEmpty) {
-    match = matchScenes(scenesToMap, retargetGroupId!, h, overrides: sceneOverrides);
+    match = matchScenes(
+      scenesToMap,
+      retargetGroupId!,
+      h,
+      overrides: sceneOverrides,
+    );
     for (final part in ['buttons', 'rotaries']) {
       final m = cfg[part] as Map?;
       if (m == null) continue;
       for (final k in m.keys.toList()) {
         final entry = m[k] as Map<String, dynamic>;
-        if (entry.remove('_retarget') == true) m[k] = replaceScenes(entry, match.mapped);
+        if (entry.remove('_retarget') == true) {
+          m[k] = replaceScenes(entry, match.mapped);
+        }
       }
     }
   }
@@ -215,10 +263,17 @@ PasteResult pasteProgram({
 }
 
 /// A copy of `configuration` with one event of one button (or rotary) set.
-Map<String, dynamic> setEvent(Map configuration, String resourceId, String event, Object? value,
-    {List<Map<String, dynamic>>? where}) {
+Map<String, dynamic> setEvent(
+  Map configuration,
+  String resourceId,
+  String event,
+  Object? value, {
+  List<Map<String, dynamic>>? where,
+}) {
   final cfg = jsonCopy(Map<String, dynamic>.from(configuration));
-  final part = (cfg['rotaries'] as Map?)?.containsKey(resourceId) == true ? 'rotaries' : 'buttons';
+  final part = (cfg['rotaries'] as Map?)?.containsKey(resourceId) == true
+      ? 'rotaries'
+      : 'buttons';
   final entries = (cfg[part] ??= <String, dynamic>{}) as Map;
   final entry = (entries[resourceId] ??= <String, dynamic>{}) as Map;
   if (value == null) {

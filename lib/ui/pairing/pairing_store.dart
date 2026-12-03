@@ -17,7 +17,9 @@ class PairingStore {
   Future<BridgeConfig?> load() async {
     try {
       final v = await _secure.read(key: _key);
-      if (v != null) return BridgeConfig.fromJson(jsonDecode(v) as Map<String, dynamic>);
+      if (v != null) {
+        return BridgeConfig.fromJson(jsonDecode(v) as Map<String, dynamic>);
+      }
     } catch (_) {
       // keychain unavailable: try the file
     }

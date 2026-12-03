@@ -26,21 +26,24 @@ class RenameDevice extends Change {
   final String? programId;
   final String? oldName;
   @override
-  String get summary => 'Rename ${oldName == null ? '' : '“$oldName” '}→ “$newName”';
+  String get summary =>
+      'Rename ${oldName == null ? '' : '“$oldName” '}→ “$newName”';
   @override
   List<Op> ops(Home h) => [
-        Op('PUT', 'device', deviceId, {
-          'metadata': {'name': newName}
-        }),
-        if (programId != null)
-          Op('PUT', 'behavior_instance', programId, {
-            'metadata': {'name': newName}
-          }),
-      ];
+    Op('PUT', 'device', deviceId, {
+      'metadata': {'name': newName},
+    }),
+    if (programId != null)
+      Op('PUT', 'behavior_instance', programId, {
+        'metadata': {'name': newName},
+      }),
+  ];
 }
 
-List<Map<String, dynamic>> _children(Map<String, dynamic>? g) =>
-    [for (final c in g?['children'] as List? ?? const []) Map<String, dynamic>.from(c as Map)];
+List<Map<String, dynamic>> _children(Map<String, dynamic>? g) => [
+  for (final c in g?['children'] as List? ?? const [])
+    Map<String, dynamic>.from(c as Map),
+];
 
 class MoveToRoom extends Change {
   MoveToRoom(this.deviceIds, this.roomId, {this.label});
@@ -48,7 +51,8 @@ class MoveToRoom extends Change {
   final String roomId;
   final String? label;
   @override
-  String get summary => 'Move ${label ?? '${deviceIds.length} device${deviceIds.length == 1 ? '' : 's'}'} → room';
+  String get summary =>
+      'Move ${label ?? '${deviceIds.length} device${deviceIds.length == 1 ? '' : 's'}'} → room';
   @override
   List<Op> ops(Home h) {
     final moving = deviceIds.toSet();
@@ -57,20 +61,24 @@ class MoveToRoom extends Change {
       if (r['id'] == roomId) continue;
       final kids = _children(r);
       if (kids.any((c) => moving.contains(c['rid']))) {
-        out.add(Op('PUT', 'room', r['id'] as String, {
-          'children': kids.where((c) => !moving.contains(c['rid'])).toList(),
-        }));
+        out.add(
+          Op('PUT', 'room', r['id'] as String, {
+            'children': kids.where((c) => !moving.contains(c['rid'])).toList(),
+          }),
+        );
       }
     }
     final target = _children(h.byId(roomId));
     final have = target.map((c) => c['rid']).toSet();
-    out.add(Op('PUT', 'room', roomId, {
-      'children': [
-        ...target,
-        for (final d in deviceIds)
-          if (!have.contains(d)) {'rid': d, 'rtype': 'device'},
-      ],
-    }));
+    out.add(
+      Op('PUT', 'room', roomId, {
+        'children': [
+          ...target,
+          for (final d in deviceIds)
+            if (!have.contains(d)) {'rid': d, 'rtype': 'device'},
+        ],
+      }),
+    );
     return out;
   }
 }
@@ -104,26 +112,35 @@ class SetZoneMembership extends Change {
 }
 
 class WriteProgram extends Change {
-  WriteProgram(this.programId, this.configuration, {required this.scriptId, required this.name, String? summary})
-      : customSummary = summary;
+  WriteProgram(
+    this.programId,
+    this.configuration, {
+    required this.scriptId,
+    required this.name,
+    String? summary,
+  }) : customSummary = summary;
   final String? programId;
   final Map<String, dynamic> configuration;
   final String scriptId;
   final String name;
   final String? customSummary;
   @override
-  String get summary => customSummary ?? '${programId == null ? 'New program for' : 'Program of'} “$name”';
+  String get summary =>
+      customSummary ??
+      '${programId == null ? 'New program for' : 'Program of'} “$name”';
   @override
   List<Op> ops(Home h) => [
-        programId != null
-            ? Op('PUT', 'behavior_instance', programId, {'configuration': configuration})
-            : Op('POST', 'behavior_instance', null, {
-                'script_id': scriptId,
-                'enabled': true,
-                'configuration': configuration,
-                'metadata': {'name': name},
-              }),
-      ];
+    programId != null
+        ? Op('PUT', 'behavior_instance', programId, {
+            'configuration': configuration,
+          })
+        : Op('POST', 'behavior_instance', null, {
+            'script_id': scriptId,
+            'enabled': true,
+            'configuration': configuration,
+            'metadata': {'name': name},
+          }),
+  ];
 }
 
 /// Any other single PUT (motion settings, renaming a room or zone).
@@ -147,11 +164,11 @@ class CreateGroup extends Change {
   String get summary => 'New $type “$name”';
   @override
   List<Op> ops(Home h) => [
-        Op('POST', type, null, {
-          'metadata': {'name': name, 'archetype': archetype},
-          'children': <Map<String, dynamic>>[],
-        }),
-      ];
+    Op('POST', type, null, {
+      'metadata': {'name': name, 'archetype': archetype},
+      'children': <Map<String, dynamic>>[],
+    }),
+  ];
 }
 
 class ApplyResult {
@@ -199,7 +216,8 @@ class ChangeSet {
       out.addAll(ops.map((o) => (c, o)));
       working = working.apply([
         for (final o in ops)
-          if (o.method == 'PUT') {...o.body, 'id': o.id, 'type': o.type, '_event': 'update'},
+          if (o.method == 'PUT')
+            {...o.body, 'id': o.id, 'type': o.type, '_event': 'update'},
       ]);
     }
     return out;
@@ -208,7 +226,12 @@ class ChangeSet {
   /// Writes the pending changes. `h` is the home the user edited; if any
   /// target changed on the bridge since, nothing is written.
   Future<ApplyResult> apply(GuardedBridge b, Home h, UndoLog undo) async {
-    if (!b.writesEnabled) return ApplyResult(blockedReason: 'Changes are not allowed. Switch on “Allow changes” first.');
+    if (!b.writesEnabled) {
+      return ApplyResult(
+        blockedReason:
+            'Changes are not allowed. Switch on “Allow changes” first.',
+      );
+    }
     final steps = plan(h);
     final targets = <String, String>{
       for (final (_, o) in steps)
@@ -219,15 +242,25 @@ class ChangeSet {
       final live = await b.get(e.value, e.key);
       final seen = h.byId(e.key);
       if (live == null || seen == null) {
-        return ApplyResult(staleReason: '${h.nameOf(e.key)} is no longer on the bridge.');
-      }
-      if (!jsonEquals(restorablePart(live, withMotionToggles: true), restorablePart(seen, withMotionToggles: true))) {
         return ApplyResult(
-            staleReason: '“${h.nameOf(e.key)}” was changed on the bridge (maybe in the Hue app) since you edited it. Reload and try again.');
+          staleReason: '${h.nameOf(e.key)} is no longer on the bridge.',
+        );
+      }
+      if (!jsonEquals(
+        restorablePart(live, withMotionToggles: true),
+        restorablePart(seen, withMotionToggles: true),
+      )) {
+        return ApplyResult(
+          staleReason:
+              '“${h.nameOf(e.key)}” was changed on the bridge (maybe in the Hue app) since you edited it. Reload and try again.',
+        );
       }
       before.add(live);
     }
-    final undoId = await undo.record(before, pending.map((c) => c.summary).join('; '));
+    final undoId = await undo.record(
+      before,
+      pending.map((c) => c.summary).join('; '),
+    );
     final written = <String>[], failed = <String>[];
     for (var i = 0; i < steps.length; i++) {
       final (c, o) = steps[i];

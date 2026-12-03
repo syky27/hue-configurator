@@ -26,7 +26,12 @@ abstract final class C {
 }
 
 ThemeData appTheme() {
-  final scheme = ColorScheme.fromSeed(seedColor: C.accent, primary: C.accent, surface: C.panel, onSurface: C.ink);
+  final scheme = ColorScheme.fromSeed(
+    seedColor: C.accent,
+    primary: C.accent,
+    surface: C.panel,
+    onSurface: C.ink,
+  );
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
@@ -35,9 +40,21 @@ ThemeData appTheme() {
     textTheme: const TextTheme(
       bodyMedium: TextStyle(fontSize: 14, color: C.ink),
       bodySmall: TextStyle(fontSize: 12, color: C.secondary),
-      titleLarge: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: C.ink),
-      titleMedium: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: C.ink),
-      titleSmall: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: C.ink),
+      titleLarge: TextStyle(
+        fontSize: 22,
+        fontWeight: FontWeight.w600,
+        color: C.ink,
+      ),
+      titleMedium: TextStyle(
+        fontSize: 18,
+        fontWeight: FontWeight.w600,
+        color: C.ink,
+      ),
+      titleSmall: TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.w600,
+        color: C.ink,
+      ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
@@ -54,14 +71,35 @@ ThemeData appTheme() {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       ),
     ),
-    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: C.accentText)),
-    checkboxTheme: CheckboxThemeData(fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? C.accent : null)),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(foregroundColor: C.accentText),
+    ),
+    checkboxTheme: CheckboxThemeData(
+      fillColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected) ? C.accent : null,
+      ),
+    ),
     inputDecorationTheme: InputDecorationTheme(
       isDense: true,
       filled: true,
       fillColor: C.panel,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: C.control)),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: C.control)),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: C.control),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: C.control),
+      ),
     ),
   );
+}
+
+/// Text style for dropdowns (Material uses the larger titleMedium by default).
+const dropStyle = TextStyle(fontSize: 14, color: C.ink);
+
+/// "white lamp" → "White lamp"; drops the "Hue " product prefix.
+String modelLabel(String model) {
+  final m = model.replaceFirst('Hue ', '');
+  return m.isEmpty ? m : m[0].toUpperCase() + m.substring(1);
 }

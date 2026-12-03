@@ -3,13 +3,18 @@ import 'dart:math';
 
 import 'bridge.dart';
 
-typedef WriteRecord = ({String method, String type, String id, Map<String, dynamic>? body});
+typedef WriteRecord = ({
+  String method,
+  String type,
+  String id,
+  Map<String, dynamic>? body,
+});
 
 /// In-memory bridge for tests and the `--fake` demo mode. Writes change only
 /// this copy and are announced on [events] like the real event stream.
 class FakeBridge implements Bridge {
   FakeBridge(List<Map<String, dynamic>> resources)
-      : _rs = {for (final r in resources) r['id'] as String: jsonCopy(r)};
+    : _rs = {for (final r in resources) r['id'] as String: jsonCopy(r)};
 
   final Map<String, Map<String, dynamic>> _rs;
   final List<WriteRecord> writes = [];
@@ -19,7 +24,12 @@ class FakeBridge implements Bridge {
   /// The write after `n` successful ones throws [BridgeError].
   void failAfter(int n) => _failIn = n;
 
-  void _write(String method, String type, String id, Map<String, dynamic>? body) {
+  void _write(
+    String method,
+    String type,
+    String id,
+    Map<String, dynamic>? body,
+  ) {
     if (_failIn != null) {
       if (_failIn == 0) {
         _failIn = null;
@@ -27,11 +37,17 @@ class FakeBridge implements Bridge {
       }
       _failIn = _failIn! - 1;
     }
-    writes.add((method: method, type: type, id: id, body: body == null ? null : jsonCopy(body)));
+    writes.add((
+      method: method,
+      type: type,
+      id: id,
+      body: body == null ? null : jsonCopy(body),
+    ));
   }
 
   @override
-  Future<List<Map<String, dynamic>>> getAll() async => _rs.values.map(jsonCopy).toList();
+  Future<List<Map<String, dynamic>>> getAll() async =>
+      _rs.values.map(jsonCopy).toList();
 
   @override
   Future<Map<String, dynamic>?> get(String type, String id) async {
@@ -42,10 +58,14 @@ class FakeBridge implements Bridge {
   @override
   Future<void> put(String type, String id, Map<String, dynamic> body) async {
     final r = _rs[id];
-    if (r == null || r['type'] != type) throw BridgeError('$type/$id not found');
+    if (r == null || r['type'] != type) {
+      throw BridgeError('$type/$id not found');
+    }
     _write('PUT', type, id, body);
     deepMerge(r, body);
-    _events.add([{...jsonCopy(body), 'id': id, 'type': type, '_event': 'update'}]);
+    _events.add([
+      {...jsonCopy(body), 'id': id, 'type': type, '_event': 'update'},
+    ]);
   }
 
   @override
@@ -53,7 +73,9 @@ class FakeBridge implements Bridge {
     final id = _uuid();
     _write('POST', type, id, body);
     _rs[id] = {...jsonCopy(body), 'id': id, 'type': type};
-    _events.add([{...jsonCopy(_rs[id]!), '_event': 'add'}]);
+    _events.add([
+      {...jsonCopy(_rs[id]!), '_event': 'add'},
+    ]);
     return id;
   }
 
@@ -62,7 +84,9 @@ class FakeBridge implements Bridge {
     if (_rs[id]?['type'] != type) throw BridgeError('$type/$id not found');
     _write('DELETE', type, id, null);
     _rs.remove(id);
-    _events.add([{'id': id, 'type': type, '_event': 'delete'}]);
+    _events.add([
+      {'id': id, 'type': type, '_event': 'delete'},
+    ]);
   }
 
   @override
@@ -70,7 +94,8 @@ class FakeBridge implements Bridge {
 
   static final _rnd = Random();
   static String _uuid() {
-    String h(int n) => List.generate(n, (_) => _rnd.nextInt(16).toRadixString(16)).join();
+    String h(int n) =>
+        List.generate(n, (_) => _rnd.nextInt(16).toRadixString(16)).join();
     return '${h(8)}-${h(4)}-4${h(3)}-a${h(3)}-${h(12)}';
   }
 }

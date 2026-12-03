@@ -21,8 +21,13 @@ class Slot {
 }
 
 class EventSpec {
-  EventSpec(this.kind, {this.slots = const [], this.sceneName, this.cycle = const [], bool? withOff})
-      : withOff = withOff ?? kind != EventKind.oneScene;
+  EventSpec(
+    this.kind, {
+    this.slots = const [],
+    this.sceneName,
+    this.cycle = const [],
+    bool? withOff,
+  }) : withOff = withOff ?? kind != EventKind.oneScene;
   final EventKind kind;
   final List<Slot> slots;
   final String? sceneName;
@@ -33,7 +38,9 @@ class EventSpec {
 }
 
 String? _sceneName(Object? action, Home h) =>
-    action is Map && action['recall'] != null ? h.nameOf(action['recall']['rid'] as String) : null;
+    action is Map && action['recall'] != null
+    ? h.nameOf(action['recall']['rid'] as String)
+    : null;
 
 /// Reads an event value; null when the app does not understand it.
 EventSpec? specFromValue(Object? value, Home h) {
@@ -48,21 +55,38 @@ EventSpec? specFromValue(Object? value, Home h) {
       if (v == 'do_nothing') return EventSpec(EventKind.nothing);
       return null;
     case 'time_based_extended':
-      return EventSpec(EventKind.timeScenes, withOff: withOff(v), slots: [
-        for (final s in (v['slots'] as List? ?? const []))
-          Slot(s['start_time']?['hour'] as int? ?? 0, s['start_time']?['minute'] as int? ?? 0,
-              _sceneName((s['actions'] as List?)?.firstOrNull?['action'], h)),
-      ]);
+      return EventSpec(
+        EventKind.timeScenes,
+        withOff: withOff(v),
+        slots: [
+          for (final s in (v['slots'] as List? ?? const []))
+            Slot(
+              s['start_time']?['hour'] as int? ?? 0,
+              s['start_time']?['minute'] as int? ?? 0,
+              _sceneName((s['actions'] as List?)?.firstOrNull?['action'], h),
+            ),
+        ],
+      );
     case 'recall_single_extended':
       final a = (v['actions'] as List?)?.firstOrNull?['action'];
       final name = _sceneName(a, h);
       if (name == null) return null;
-      return EventSpec(EventKind.oneScene, sceneName: name, withOff: withOff(v));
+      return EventSpec(
+        EventKind.oneScene,
+        sceneName: name,
+        withOff: withOff(v),
+      );
     case 'scene_cycle_extended':
-      return EventSpec(EventKind.sceneCycle, withOff: withOff(v), cycle: [
-        for (final s in (v['slots'] as List? ?? const []))
-          if (_sceneName((s as List).firstOrNull?['action'], h) case final String n) n,
-      ]);
+      return EventSpec(
+        EventKind.sceneCycle,
+        withOff: withOff(v),
+        cycle: [
+          for (final s in (v['slots'] as List? ?? const []))
+            if (_sceneName((s as List).firstOrNull?['action'], h)
+                case final String n)
+              n,
+        ],
+      );
   }
   return null;
 }
@@ -77,50 +101,63 @@ class BuiltValue {
 
 /// Builds the event value with scene names resolved in `groupId`.
 BuiltValue buildValue(EventSpec spec, String groupId, Home h) {
-  final byName = {for (final s in h.scenesIn(groupId)) s['metadata']['name'] as String: s['id'] as String};
+  final byName = {
+    for (final s in h.scenesIn(groupId))
+      s['metadata']['name'] as String: s['id'] as String,
+  };
   final unmatched = <String>[];
   Object recall(String name) {
     final id = byName[name];
     if (id == null) unmatched.add(name);
-    return {'recall': {'rid': id ?? '', 'rtype': 'scene'}};
+    return {
+      'recall': {'rid': id ?? '', 'rtype': 'scene'},
+    };
   }
 
   final Object? value = switch (spec.kind) {
     EventKind.nothing => null,
     EventKind.allOff => {'action': 'all_off'},
     EventKind.oneScene => {
-        'recall_single_extended': {
-          'actions': [
-            {'action': recall(spec.sceneName ?? '')}
-          ],
-          'with_off': {'enabled': spec.withOff},
-        }
+      'recall_single_extended': {
+        'actions': [
+          {'action': recall(spec.sceneName ?? '')},
+        ],
+        'with_off': {'enabled': spec.withOff},
       },
+    },
     EventKind.timeScenes => {
-        'time_based_extended': {
-          'slots': [
-            for (final s in [...spec.slots]..sort((a, b) => (a.hour * 60 + a.minute).compareTo(b.hour * 60 + b.minute)))
-              {
-                'actions': [
-                  {'action': s.sceneName == null ? 'last_on' : recall(s.sceneName!)}
-                ],
-                'start_time': {'hour': s.hour, 'minute': s.minute},
-              }
-          ],
-          'with_off': {'enabled': spec.withOff},
-        }
+      'time_based_extended': {
+        'slots': [
+          for (final s
+              in [...spec.slots]..sort(
+                (a, b) =>
+                    (a.hour * 60 + a.minute).compareTo(b.hour * 60 + b.minute),
+              ))
+            {
+              'actions': [
+                {
+                  'action': s.sceneName == null
+                      ? 'last_on'
+                      : recall(s.sceneName!),
+                },
+              ],
+              'start_time': {'hour': s.hour, 'minute': s.minute},
+            },
+        ],
+        'with_off': {'enabled': spec.withOff},
       },
+    },
     EventKind.sceneCycle => {
-        'scene_cycle_extended': {
-          'slots': [
-            for (final n in spec.cycle)
-              [
-                {'action': recall(n)}
-              ]
-          ],
-          'with_off': {'enabled': spec.withOff},
-        }
+      'scene_cycle_extended': {
+        'slots': [
+          for (final n in spec.cycle)
+            [
+              {'action': recall(n)},
+            ],
+        ],
+        'with_off': {'enabled': spec.withOff},
       },
+    },
   };
   return BuiltValue(value, unmatched);
 }

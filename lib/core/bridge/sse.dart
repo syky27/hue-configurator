@@ -22,7 +22,10 @@ class SseParser {
       try {
         for (final ev in jsonDecode(data) as List) {
           for (final item in (ev['data'] as List? ?? const [])) {
-            out.add({...(item as Map).cast<String, dynamic>(), '_event': ev['type']});
+            out.add({
+              ...(item as Map).cast<String, dynamic>(),
+              '_event': ev['type'],
+            });
           }
         }
       } on FormatException {

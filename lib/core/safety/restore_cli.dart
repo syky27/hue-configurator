@@ -18,17 +18,25 @@ Future<int> runRestore(
 }) async {
   final o = out ?? stdout;
   final home = Platform.environment['HOME'] ?? '.';
-  final a = (ArgParser()
-        ..addOption('snapshot', mandatory: true)
-        ..addOption('bridge-config', defaultsTo: '$home/.config/hue-agentic/bridge.json')
-        ..addFlag('apply', negatable: false)
-        ..addFlag('yes', negatable: false))
-      .parse(argv);
-  final b = bridge ?? LocalBridge(BridgeConfig.fromFile(a['bridge-config'] as String));
+  final a =
+      (ArgParser()
+            ..addOption('snapshot', mandatory: true)
+            ..addOption(
+              'bridge-config',
+              defaultsTo: '$home/.config/hue-agentic/bridge.json',
+            )
+            ..addFlag('apply', negatable: false)
+            ..addFlag('yes', negatable: false))
+          .parse(argv);
+  final b =
+      bridge ??
+      LocalBridge(BridgeConfig.fromFile(a['bridge-config'] as String));
   final snap = await Snapshot.load(a['snapshot'] as String);
   final plan = planRestore(snap.resources, await b.getAll());
   final n = plan.steps.length;
-  o.writeln('Snapshot from ${snap.takenAt.toLocal()}: $n change${n == 1 ? '' : 's'} to restore.');
+  o.writeln(
+    'Snapshot from ${snap.takenAt.toLocal()}: $n change${n == 1 ? '' : 's'} to restore.',
+  );
   for (final s in plan.steps) {
     o.writeln('  - ${s.summary}');
   }

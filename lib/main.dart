@@ -44,7 +44,8 @@ class _HueSetupAppState extends State<HueSetupApp> {
   late final _store = PairingStore(widget.dataDir);
 
   String? get _keyFileHint {
-    final home = Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'];
+    final home =
+        Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'];
     final p = '$home/.config/hue-agentic/bridge.json';
     return home != null && File(p).existsSync() ? p : null;
   }
@@ -58,12 +59,19 @@ class _HueSetupAppState extends State<HueSetupApp> {
   Future<void> _boot() async {
     final a = widget.args;
     if (a.contains('--fake')) {
-      final raw = jsonDecode(await rootBundle.loadString('test/fixtures/home.json'));
-      _start(FakeBridge((raw['data'] as List).cast<Map<String, dynamic>>()), 'Demo bridge');
+      final raw = jsonDecode(
+        await rootBundle.loadString('test/fixtures/home.json'),
+      );
+      _start(
+        FakeBridge((raw['data'] as List).cast<Map<String, dynamic>>()),
+        'Demo bridge',
+      );
       return;
     }
     final i = a.indexOf('--bridge-config');
-    final cfg = i >= 0 && i + 1 < a.length ? BridgeConfig.fromFile(a[i + 1]) : await _store.load();
+    final cfg = i >= 0 && i + 1 < a.length
+        ? BridgeConfig.fromFile(a[i + 1])
+        : await _store.load();
     if (cfg == null) {
       setState(() => _needsPairing = true);
     } else {
@@ -72,11 +80,20 @@ class _HueSetupAppState extends State<HueSetupApp> {
   }
 
   void _start(Bridge inner, String label) {
-    final guard = GuardedBridge(inner, takeSnapshot: () async {
-      final s = await Snapshot.take(inner);
-      await s.save('${widget.dataDir}/snapshots/${Snapshot.fileNameFor(s.takenAt)}');
-    });
-    final app = AppState(bridge: guard, undo: UndoLog('${widget.dataDir}/undo'), bridgeLabel: label);
+    final guard = GuardedBridge(
+      inner,
+      takeSnapshot: () async {
+        final s = await Snapshot.take(inner);
+        await s.save(
+          '${widget.dataDir}/snapshots/${Snapshot.fileNameFor(s.takenAt)}',
+        );
+      },
+    );
+    final app = AppState(
+      bridge: guard,
+      undo: UndoLog('${widget.dataDir}/undo'),
+      bridgeLabel: label,
+    );
     setState(() {
       _app = app;
       _needsPairing = false;
@@ -90,7 +107,9 @@ class _HueSetupAppState extends State<HueSetupApp> {
   }
 
   static Future<List<String>> _discover() async {
-    final found = await BridgeDiscoveryRepo.discoverBridges(method: BridgeDiscoveryMethod.mdns);
+    final found = await BridgeDiscoveryRepo.discoverBridges(
+      method: BridgeDiscoveryMethod.mdns,
+    );
     return [for (final b in found) b.ipAddress];
   }
 
@@ -101,19 +120,19 @@ class _HueSetupAppState extends State<HueSetupApp> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: appName,
-        debugShowCheckedModeBanner: false,
-        theme: appTheme(),
-        home: _app != null
-            ? Shell(state: _app!)
-            : _needsPairing
-                ? PairingScreen(
-                    onPaired: _paired,
-                    discover: _discover,
-                    pair: _pair,
-                    keyFileHint: _keyFileHint,
-                    loadKeyFile: BridgeConfig.fromFile,
-                  )
-                : const Scaffold(body: Center(child: CircularProgressIndicator())),
-      );
+    title: appName,
+    debugShowCheckedModeBanner: false,
+    theme: appTheme(),
+    home: _app != null
+        ? Shell(state: _app!)
+        : _needsPairing
+        ? PairingScreen(
+            onPaired: _paired,
+            discover: _discover,
+            pair: _pair,
+            keyFileHint: _keyFileHint,
+            loadKeyFile: BridgeConfig.fromFile,
+          )
+        : const Scaffold(body: Center(child: CircularProgressIndicator())),
+  );
 }

@@ -25,27 +25,38 @@ class UndoLog {
 
   Future<void> _save(UndoEntry e) async {
     await Directory(dir).create(recursive: true);
-    await _file(e.id).writeAsString(jsonEncode({
-      'id': e.id,
-      'at': e.at.toIso8601String(),
-      'summary': e.summary,
-      'before': e.before,
-      'created': [for (final c in e.created) {'type': c.type, 'id': c.id}],
-    }));
+    await _file(e.id).writeAsString(
+      jsonEncode({
+        'id': e.id,
+        'at': e.at.toIso8601String(),
+        'summary': e.summary,
+        'before': e.before,
+        'created': [
+          for (final c in e.created) {'type': c.type, 'id': c.id},
+        ],
+      }),
+    );
   }
 
   Future<UndoEntry> _load(String id) async {
-    final j = jsonDecode(await _file(id).readAsString()) as Map<String, dynamic>;
+    final j =
+        jsonDecode(await _file(id).readAsString()) as Map<String, dynamic>;
     return UndoEntry(
       j['id'] as String,
       DateTime.parse(j['at'] as String),
       j['summary'] as String,
       (j['before'] as List).cast<Map<String, dynamic>>(),
-      [for (final c in j['created'] as List) (type: c['type'] as String, id: c['id'] as String)],
+      [
+        for (final c in j['created'] as List)
+          (type: c['type'] as String, id: c['id'] as String),
+      ],
     );
   }
 
-  Future<String> record(List<Map<String, dynamic>> before, String summary) async {
+  Future<String> record(
+    List<Map<String, dynamic>> before,
+    String summary,
+  ) async {
     final now = DateTime.now();
     final id = '${now.millisecondsSinceEpoch}-${Random().nextInt(1 << 20)}';
     await _save(UndoEntry(id, now, summary, before, const []));
@@ -54,7 +65,12 @@ class UndoLog {
 
   Future<void> addCreated(String entryId, String type, String id) async {
     final e = await _load(entryId);
-    await _save(UndoEntry(e.id, e.at, e.summary, e.before, [...e.created, (type: type, id: id)]));
+    await _save(
+      UndoEntry(e.id, e.at, e.summary, e.before, [
+        ...e.created,
+        (type: type, id: id),
+      ]),
+    );
   }
 
   Future<List<UndoEntry>> list() async {
@@ -72,12 +88,22 @@ class UndoLog {
   /// Puts back what entry `id` changed. Returns failures (empty = all undone).
   Future<List<String>> undo(String id, Bridge b) async {
     final e = await _load(id);
-    final ids = {for (final r in e.before) r['id'] as String, for (final c in e.created) c.id};
-    final plan = planRestore(e.before, await b.getAll(), onlyIds: ids, includeMotionToggles: true);
+    final ids = {
+      for (final r in e.before) r['id'] as String,
+      for (final c in e.created) c.id,
+    };
+    final plan = planRestore(
+      e.before,
+      await b.getAll(),
+      onlyIds: ids,
+      includeMotionToggles: true,
+    );
     final failures = <String>[...plan.warnings];
     for (final s in plan.steps) {
       try {
-        if (s is DeleteStep && (s.type == 'room' || s.type == 'zone') && b is GuardedBridge) {
+        if (s is DeleteStep &&
+            (s.type == 'room' || s.type == 'zone') &&
+            b is GuardedBridge) {
           await b.confirmedDelete(s.type, s.id);
         } else {
           failures.addAll(await applyRestore(RestorePlan([s], const []), b));

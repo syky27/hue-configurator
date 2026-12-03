@@ -55,12 +55,18 @@ const _deletableTypes = {'behavior_instance', 'room', 'zone'};
 /// `withMotionToggles`: include the on/off of motion areas. Off by default,
 /// because schedules and the Hue app switch motion areas on and off at runtime
 /// and restoring that blindly could turn motion (and so lights) back on.
-Map<String, dynamic> restorablePart(Map<String, dynamic> r, {bool withMotionToggles = false}) {
+Map<String, dynamic> restorablePart(
+  Map<String, dynamic> r, {
+  bool withMotionToggles = false,
+}) {
   final m = (r['metadata'] as Map?) ?? const {};
   switch (r['type']) {
     case 'device':
       return {
-        'metadata': {'name': m['name'], if (m['archetype'] != null) 'archetype': m['archetype']},
+        'metadata': {
+          'name': m['name'],
+          if (m['archetype'] != null) 'archetype': m['archetype'],
+        },
       };
     case 'behavior_instance':
       return {
@@ -71,11 +77,17 @@ Map<String, dynamic> restorablePart(Map<String, dynamic> r, {bool withMotionTogg
     case 'room':
     case 'zone':
       return {
-        'metadata': {'name': m['name'], if (m['archetype'] != null) 'archetype': m['archetype']},
+        'metadata': {
+          'name': m['name'],
+          if (m['archetype'] != null) 'archetype': m['archetype'],
+        },
         'children': r['children'],
       };
     case 'motion_area_configuration':
-      return {if (withMotionToggles) 'enabled': r['enabled'], 'name': r['name']};
+      return {
+        if (withMotionToggles) 'enabled': r['enabled'],
+        'name': r['name'],
+      };
     case 'convenience_area_motion':
       return {
         if (withMotionToggles) 'enabled': r['enabled'],
@@ -100,7 +112,8 @@ Object? _canon(Object? v) {
   return v;
 }
 
-bool jsonEquals(Object? a, Object? b) => jsonEncode(_canon(a)) == jsonEncode(_canon(b));
+bool jsonEquals(Object? a, Object? b) =>
+    jsonEncode(_canon(a)) == jsonEncode(_canon(b));
 
 Iterable<String> _rids(Object? v) sync* {
   if (v is Map) {
@@ -115,7 +128,8 @@ Iterable<String> _rids(Object? v) sync* {
   }
 }
 
-String _label(Map<String, dynamic> r) => '${r['type']} "${r['metadata']?['name'] ?? r['name'] ?? r['id']}"';
+String _label(Map<String, dynamic> r) =>
+    '${r['type']} "${r['metadata']?['name'] ?? r['name'] ?? r['id']}"';
 
 /// What to write so that `live` matches `target` again in every restorable
 /// field. `onlyIds` limits it to those resource ids (used by undo).
@@ -126,16 +140,24 @@ RestorePlan planRestore(
   bool includeMotionToggles = false,
 }) {
   bool inScope(Map<String, dynamic> r) =>
-      restorableTypes.contains(r['type']) && (onlyIds == null || onlyIds.contains(r['id']));
+      restorableTypes.contains(r['type']) &&
+      (onlyIds == null || onlyIds.contains(r['id']));
   final liveById = {for (final r in live) r['id'] as String: r};
   final targetIds = {for (final r in target) r['id'] as String};
   final warnings = <String>[];
-  final losing = <PutStep>[], puts = <PutStep>[], posts = <PostStep>[], deletes = <DeleteStep>[];
+  final losing = <PutStep>[],
+      puts = <PutStep>[],
+      posts = <PostStep>[],
+      deletes = <DeleteStep>[];
 
   bool refsOk(Map<String, dynamic> body, Map<String, dynamic> r) {
-    final missing = _rids(body).where((id) => !liveById.containsKey(id)).toSet();
+    final missing = _rids(
+      body,
+    ).where((id) => !liveById.containsKey(id)).toSet();
     if (missing.isEmpty) return true;
-    warnings.add('Skipped ${_label(r)}: it refers to ${missing.join(', ')}, which is no longer on the bridge.');
+    warnings.add(
+      'Skipped ${_label(r)}: it refers to ${missing.join(', ')}, which is no longer on the bridge.',
+    );
     return false;
   }
 
@@ -145,23 +167,46 @@ RestorePlan planRestore(
     if (l == null) {
       if (t['type'] == 'behavior_instance') {
         final body = {...want, 'script_id': t['script_id']};
-        if (refsOk(body, t)) posts.add(PostStep('behavior_instance', body, 'Recreate ${_label(t)}'));
+        if (refsOk(body, t)) {
+          posts.add(
+            PostStep('behavior_instance', body, 'Recreate ${_label(t)}'),
+          );
+        }
       } else {
-        warnings.add('${_label(t)} is no longer on the bridge; restore cannot bring it back.');
+        warnings.add(
+          '${_label(t)} is no longer on the bridge; restore cannot bring it back.',
+        );
       }
       continue;
     }
-    if (jsonEquals(want, restorablePart(l, withMotionToggles: includeMotionToggles))) continue;
+    if (jsonEquals(
+      want,
+      restorablePart(l, withMotionToggles: includeMotionToggles),
+    )) {
+      continue;
+    }
     if (!refsOk(want, t)) continue;
-    final step = PutStep(t['type'] as String, t['id'] as String, want, 'Restore ${_label(t)}');
-    final losesChildren = (t['type'] == 'room' || t['type'] == 'zone') &&
+    final step = PutStep(
+      t['type'] as String,
+      t['id'] as String,
+      want,
+      'Restore ${_label(t)}',
+    );
+    final losesChildren =
+        (t['type'] == 'room' || t['type'] == 'zone') &&
         _rids(l['children']).any((id) => !_rids(t['children']).contains(id));
     (losesChildren ? losing : puts).add(step);
   }
 
   for (final l in live.where(inScope)) {
     if (!targetIds.contains(l['id']) && _deletableTypes.contains(l['type'])) {
-      deletes.add(DeleteStep(l['type'] as String, l['id'] as String, 'Delete ${_label(l)} (not in snapshot)'));
+      deletes.add(
+        DeleteStep(
+          l['type'] as String,
+          l['id'] as String,
+          'Delete ${_label(l)} (not in snapshot)',
+        ),
+      );
     }
   }
   return RestorePlan([...losing, ...puts, ...deletes, ...posts], warnings);

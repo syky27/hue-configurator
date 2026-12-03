@@ -21,17 +21,37 @@ class _MotionScreenState extends State<MotionScreen> {
   AppState get s => widget.state;
 
   static const _bandColors = [
-    Color(0xFFF3C98B), Color(0xFFF6D9A8), Color(0xFFFBEBCF), Color(0xFFE9A866),
-    Color(0xFFC9783A), Color(0xFF8A4A22), Color(0xFF3F3E3A), Color(0xFF5F5E5A),
+    Color(0xFFF3C98B),
+    Color(0xFFF6D9A8),
+    Color(0xFFFBEBCF),
+    Color(0xFFE9A866),
+    Color(0xFFC9783A),
+    Color(0xFF8A4A22),
+    Color(0xFF3F3E3A),
+    Color(0xFF5F5E5A),
   ];
 
-  void _writeProgram(MotionArea a, Home h, Map<String, dynamic> cfg, String what) {
+  void _writeProgram(
+    MotionArea a,
+    Home h,
+    Map<String, dynamic> cfg,
+    String what,
+  ) {
     final sid = accessoriesScriptId(h);
     if (sid == null || a.programId == null) return;
-    s.addChange(WriteProgram(a.programId, cfg, scriptId: sid, name: a.name, summary: '${a.name}: $what'));
+    s.addChange(
+      WriteProgram(
+        a.programId,
+        cfg,
+        scriptId: sid,
+        name: a.name,
+        summary: '${a.name}: $what',
+      ),
+    );
   }
 
-  Map<String, dynamic> _cfg(MotionArea a, Home h) => Map<String, dynamic>.from(h.byId(a.programId!)!['configuration'] as Map);
+  Map<String, dynamic> _cfg(MotionArea a, Home h) =>
+      Map<String, dynamic>.from(h.byId(a.programId!)!['configuration'] as Map);
 
   @override
   Widget build(BuildContext context) {
@@ -39,42 +59,77 @@ class _MotionScreenState extends State<MotionScreen> {
     final areas = h.motionAreas();
     if (areas.isEmpty) {
       return const Center(
-          child: Text('No motion areas on this bridge. Set one up in the Hue app; it then shows here.',
-              style: TextStyle(color: C.secondary)));
+        child: Text(
+          'No motion areas on this bridge. Set one up in the Hue app; it then shows here.',
+          style: TextStyle(color: C.secondary),
+        ),
+      );
     }
-    final a = areas.firstWhere((x) => x.id == _areaId, orElse: () => areas.first);
-    return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Container(
-        width: 260,
-        decoration: const BoxDecoration(color: C.pane, border: Border(right: BorderSide(color: C.border))),
-        child: ListView(padding: const EdgeInsets.fromLTRB(12, 18, 12, 18), children: [
-          const SectionLabel('Areas', padding: EdgeInsets.fromLTRB(10, 0, 10, 6)),
-          for (final x in areas)
-            Material(
-              color: x.id == a.id ? C.selected : Colors.transparent,
-              borderRadius: BorderRadius.circular(8),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: () => setState(() => _areaId = x.id),
-                child: Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(x.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                    Text('${h.nameOf(x.roomId)} · ${x.sensorLightNames.length} lights · ${x.health.replaceAll('_', ' ')}',
-                        style: const TextStyle(fontSize: 12, color: C.secondary)),
-                  ]),
+    final a = areas.firstWhere(
+      (x) => x.id == _areaId,
+      orElse: () => areas.first,
+    );
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          width: 260,
+          decoration: const BoxDecoration(
+            color: C.pane,
+            border: Border(right: BorderSide(color: C.border)),
+          ),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(12, 18, 12, 18),
+            children: [
+              const SectionLabel(
+                'Areas',
+                padding: EdgeInsets.fromLTRB(10, 0, 10, 6),
+              ),
+              for (final x in areas)
+                Material(
+                  color: x.id == a.id ? C.selected : Colors.transparent,
+                  borderRadius: BorderRadius.circular(8),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => setState(() => _areaId = x.id),
+                    child: Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            x.name,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          Text(
+                            '${h.nameOf(x.roomId)} · ${x.sensorLightNames.length} lights · ${x.health.replaceAll('_', ' ')}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: C.secondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(10, 14, 10, 0),
+                child: Text(
+                  'New motion areas are set up in the Hue app, because it walks you through choosing and testing the sensor lights.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: C.secondary,
+                    height: 1.5,
+                  ),
                 ),
               ),
-            ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(10, 14, 10, 0),
-            child: Text('New motion areas are set up in the Hue app, because it walks you through choosing and testing the sensor lights.',
-                style: TextStyle(fontSize: 12, color: C.secondary, height: 1.5)),
+            ],
           ),
-        ]),
-      ),
-      Expanded(child: _detail(a, areas, h)),
-    ]);
+        ),
+        Expanded(child: _detail(a, areas, h)),
+      ],
+    );
   }
 
   Widget _detail(MotionArea a, List<MotionArea> areas, Home h) {
@@ -82,247 +137,459 @@ class _MotionScreenState extends State<MotionScreen> {
     final scenes = h.scenesIn(a.roomId);
     final sens = _dragSensitivity ?? a.sensitivity.toDouble();
     final healthy = a.health == 'healthy';
-    Widget card(Widget child) => Expanded(child: Panel(padding: const EdgeInsets.all(14), child: child));
+    Widget card(Widget child) => Expanded(
+      child: Panel(padding: const EdgeInsets.all(14), child: child),
+    );
 
-    return ListView(padding: const EdgeInsets.fromLTRB(28, 20, 28, 20), children: [
-      Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        Text(a.name, style: Theme.of(context).textTheme.titleMedium),
-        Pill(a.health.replaceAll('_', ' '), fg: healthy ? C.ok : C.issue, bg: healthy ? C.okBg : C.issueBg),
-        OutlinedButton(
-          onPressed: areas.length < 2 || a.programId == null ? null : () => _copyTo(a, areas, h),
-          child: Text(areas.length < 2 ? 'Copy to another area (none yet)' : 'Copy to another area…'),
-        ),
-      ]),
-      const SizedBox(height: 16),
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const SectionLabel('Motion detection'),
-          const SizedBox(height: 6),
-          Row(children: [
-            Switch(
-              key: const ValueKey('area-enabled'),
-              value: a.enabled,
-              onChanged: (v) => s.addChange(UpdateResource('motion_area_configuration', a.id, {'enabled': v},
-                  'Turn ${v ? 'on' : 'off'} motion area “${a.name}”')),
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(28, 20, 28, 20),
+      children: [
+        Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(a.name, style: Theme.of(context).textTheme.titleMedium),
+            Pill(
+              modelLabel(a.health.replaceAll('_', ' ')),
+              fg: healthy ? C.ok : C.issue,
+              bg: healthy ? C.okBg : C.issueBg,
             ),
-            const SizedBox(width: 8),
-            Text(a.enabled ? 'On' : 'Off'),
-          ]),
-        ])),
-        const SizedBox(width: 14),
-        card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SectionLabel('Sensitivity · ${sens.round()} of ${a.sensitivityMax}'),
-          Slider(
-            key: const ValueKey('sensitivity'),
-            value: sens.clamp(0, a.sensitivityMax.toDouble()),
-            max: a.sensitivityMax.toDouble(),
-            divisions: a.sensitivityMax,
-            onChanged: a.convenienceId == null ? null : (v) => setState(() => _dragSensitivity = v),
-            onChangeEnd: (v) {
-              setState(() => _dragSensitivity = null);
-              if (v.round() != a.sensitivity) {
-                s.addChange(UpdateResource('convenience_area_motion', a.convenienceId!, convenienceBody(sensitivity: v.round()),
-                    'Sensitivity of “${a.name}” → ${v.round()}'));
-              }
-            },
-          ),
-        ])),
-        const SizedBox(width: 14),
-        card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const SectionLabel('Detection style'),
-          const SizedBox(height: 8),
-          if (a.algorithmModes.isEmpty)
-            const Text('—')
-          else
-            SegmentedButton<String>(
-              segments: [
-                for (final m in a.algorithmModes)
-                  ButtonSegment(value: m, label: Text(m == 'mimic_pir' ? 'Like PIR' : m == 'mimic_radar' ? 'Like radar' : m)),
+            OutlinedButton(
+              onPressed: areas.length < 2 || a.programId == null
+                  ? null
+                  : () => _copyTo(a, areas, h),
+              child: Text(
+                areas.length < 2
+                    ? 'Copy to another area (none yet)'
+                    : 'Copy to another area…',
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            card(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SectionLabel('Motion detection'),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Switch(
+                        key: const ValueKey('area-enabled'),
+                        value: a.enabled,
+                        onChanged: (v) => s.addChange(
+                          UpdateResource(
+                            'motion_area_configuration',
+                            a.id,
+                            {'enabled': v},
+                            'Turn ${v ? 'on' : 'off'} motion area “${a.name}”',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(a.enabled ? 'On' : 'Off'),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 14),
+            card(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SectionLabel(
+                    'Sensitivity · ${sens.round()} of ${a.sensitivityMax}',
+                  ),
+                  Slider(
+                    key: const ValueKey('sensitivity'),
+                    value: sens.clamp(0, a.sensitivityMax.toDouble()),
+                    max: a.sensitivityMax.toDouble(),
+                    divisions: a.sensitivityMax,
+                    onChanged: a.convenienceId == null
+                        ? null
+                        : (v) => setState(() => _dragSensitivity = v),
+                    onChangeEnd: (v) {
+                      setState(() => _dragSensitivity = null);
+                      if (v.round() != a.sensitivity) {
+                        s.addChange(
+                          UpdateResource(
+                            'convenience_area_motion',
+                            a.convenienceId!,
+                            convenienceBody(sensitivity: v.round()),
+                            'Sensitivity of “${a.name}” → ${v.round()}',
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 14),
+            card(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SectionLabel('Detection style'),
+                  const SizedBox(height: 8),
+                  if (a.algorithmModes.isEmpty)
+                    const Text('—')
+                  else
+                    SegmentedButton<String>(
+                      segments: [
+                        for (final m in a.algorithmModes)
+                          ButtonSegment(
+                            value: m,
+                            label: Text(
+                              m == 'mimic_pir'
+                                  ? 'Like PIR'
+                                  : m == 'mimic_radar'
+                                  ? 'Like radar'
+                                  : m,
+                            ),
+                          ),
+                      ],
+                      selected: {a.algorithmMode ?? a.algorithmModes.first},
+                      onSelectionChanged: (v) => s.addChange(
+                        UpdateResource(
+                          'convenience_area_motion',
+                          a.convenienceId!,
+                          convenienceBody(algorithmMode: v.first),
+                          'Detection style of “${a.name}” → ${v.first}',
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
+        const SectionLabel('Lights used as sensors · change in the Hue app'),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final n in a.sensorLightNames)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: C.panel,
+                  border: Border.all(color: C.control),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Text(n),
+              ),
+          ],
+        ),
+        const SizedBox(height: 22),
+        Text(
+          'When motion is detected in ${h.nameOf(a.roomId)}',
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+        const SizedBox(height: 10),
+        if (a.programId == null)
+          const Text(
+            'This area has no motion program yet. Set one up in the Hue app or copy one here from another area.',
+            style: TextStyle(color: C.secondary),
+          )
+        else ...[
+          _band(slots),
+          const SizedBox(height: 10),
+          Panel(
+            child: Column(
+              children: [
+                const SizedBox(
+                  height: 40,
+                  child: Row(
+                    children: [
+                      SizedBox(width: 14),
+                      SizedBox(width: 90, child: HeadCell('From')),
+                      Expanded(child: HeadCell('On motion')),
+                      SizedBox(width: 150, child: HeadCell('No motion for')),
+                      SizedBox(width: 120, child: HeadCell('Then')),
+                      SizedBox(width: 48),
+                    ],
+                  ),
+                ),
+                for (var i = 0; i < slots.length; i++)
+                  _slotRow(a, h, slots, i, scenes),
               ],
-              selected: {a.algorithmMode ?? a.algorithmModes.first},
-              onSelectionChanged: (v) => s.addChange(UpdateResource('convenience_area_motion', a.convenienceId!,
-                  convenienceBody(algorithmMode: v.first), 'Detection style of “${a.name}” → ${v.first}')),
             ),
-        ])),
-      ]),
-      const SizedBox(height: 18),
-      const SectionLabel('Lights used as sensors · change in the Hue app'),
-      const SizedBox(height: 8),
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final n in a.sensorLightNames)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-            decoration: BoxDecoration(color: C.panel, border: Border.all(color: C.control), borderRadius: BorderRadius.circular(16)),
-            child: Text(n),
           ),
-      ]),
-      const SizedBox(height: 22),
-      Text('When motion is detected in ${h.nameOf(a.roomId)}', style: Theme.of(context).textTheme.titleSmall),
-      const SizedBox(height: 10),
-      if (a.programId == null)
-        const Text('This area has no motion program yet. Set one up in the Hue app or copy one here from another area.',
-            style: TextStyle(color: C.secondary))
-      else ...[
-        _band(slots),
-        const SizedBox(height: 10),
-        Panel(
-          child: Column(children: [
-            const SizedBox(
-              height: 40,
-              child: Row(children: [
-                SizedBox(width: 14),
-                SizedBox(width: 90, child: HeadCell('From')),
-                Expanded(child: HeadCell('On motion')),
-                SizedBox(width: 150, child: HeadCell('No motion for')),
-                SizedBox(width: 120, child: HeadCell('Then')),
-                SizedBox(width: 48),
-              ]),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton(
+              onPressed: () async {
+                final t = await showTimePicker(
+                  context: context,
+                  initialTime: const TimeOfDay(hour: 12, minute: 0),
+                );
+                if (t != null) {
+                  _writeProgram(
+                    a,
+                    h,
+                    addSlot(_cfg(a, h), hour: t.hour, minute: t.minute),
+                    'add time slot',
+                  );
+                }
+              },
+              child: const Text('+ Add time slot'),
             ),
-            for (var i = 0; i < slots.length; i++) _slotRow(a, h, slots, i, scenes),
-          ]),
-        ),
-        const SizedBox(height: 10),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: OutlinedButton(
-            onPressed: () async {
-              final t = await showTimePicker(context: context, initialTime: const TimeOfDay(hour: 12, minute: 0));
-              if (t != null) _writeProgram(a, h, addSlot(_cfg(a, h), hour: t.hour, minute: t.minute), 'add time slot');
-            },
-            child: const Text('+ Add time slot'),
           ),
-        ),
+        ],
       ],
-    ]);
+    );
   }
 
   Widget _band(List<MotionSlot> slots) {
-    int mins(String hhmm) => int.parse(hhmm.substring(0, 2)) * 60 + int.parse(hhmm.substring(3));
+    int mins(String hhmm) =>
+        int.parse(hhmm.substring(0, 2)) * 60 + int.parse(hhmm.substring(3));
     final starts = slots.map((x) => mins(x.start)).toList();
     return ClipRRect(
       borderRadius: BorderRadius.circular(7),
       child: SizedBox(
         height: 14,
-        child: Row(children: [
-          if (starts.isNotEmpty && starts.first > 0) Expanded(flex: starts.first, child: Container(color: _bandColors[6])),
-          for (var i = 0; i < starts.length; i++)
-            Expanded(
-              flex: ((i + 1 < starts.length ? starts[i + 1] : 1440) - starts[i]).clamp(1, 1440),
-              child: Tooltip(message: '${slots[i].start} ${slots[i].onMotion}', child: Container(color: _bandColors[i % _bandColors.length])),
-            ),
-        ]),
+        child: Row(
+          children: [
+            if (starts.isNotEmpty && starts.first > 0)
+              Expanded(
+                flex: starts.first,
+                child: Container(color: _bandColors[6]),
+              ),
+            for (var i = 0; i < starts.length; i++)
+              Expanded(
+                flex:
+                    ((i + 1 < starts.length ? starts[i + 1] : 1440) - starts[i])
+                        .clamp(1, 1440),
+                child: Tooltip(
+                  message: '${slots[i].start} ${slots[i].onMotion}',
+                  child: Container(color: _bandColors[i % _bandColors.length]),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _slotRow(MotionArea a, Home h, List<MotionSlot> slots, int i, List<Map<String, dynamic>> scenes) {
+  Widget _slotRow(
+    MotionArea a,
+    Home h,
+    List<MotionSlot> slots,
+    int i,
+    List<Map<String, dynamic>> scenes,
+  ) {
     final x = slots[i];
     const timeouts = [1, 2, 3, 5, 10, 15, 30, 60];
     final after = x.noMotionAfter?.inMinutes;
     return Container(
       key: ValueKey('slot-row-$i'),
-      decoration: const BoxDecoration(border: Border(top: BorderSide(color: C.rowBorder))),
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: C.rowBorder)),
+      ),
       padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(children: [
-        const SizedBox(width: 14),
-        SizedBox(width: 90, child: Text(x.start, style: const TextStyle(fontWeight: FontWeight.w500))),
-        Expanded(
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: DropdownButton<String>(
-              key: ValueKey('slot-scene-$i'),
-              value: x.sceneId ?? '',
+      child: Row(
+        children: [
+          const SizedBox(width: 14),
+          SizedBox(
+            width: 90,
+            child: Text(
+              x.start,
+              style: const TextStyle(fontWeight: FontWeight.w500),
+            ),
+          ),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: DropdownButton<String>(
+                style: dropStyle,
+                key: ValueKey('slot-scene-$i'),
+                value: x.sceneId ?? '',
+                underline: const SizedBox(),
+                items: [
+                  const DropdownMenuItem(value: '', child: Text('Do nothing')),
+                  for (final sc in scenes)
+                    DropdownMenuItem(
+                      value: sc['id'] as String,
+                      child: Text(sc['metadata']['name'] as String),
+                    ),
+                ],
+                onChanged: (v) {
+                  if (v == null || v == (x.sceneId ?? '')) return;
+                  final cfg = v.isEmpty
+                      ? setSlot(_cfg(a, h), i, doNothing: true)
+                      : setSlot(_cfg(a, h), i, sceneId: v);
+                  _writeProgram(
+                    a,
+                    h,
+                    cfg,
+                    '${x.start} → ${v.isEmpty ? 'do nothing' : h.nameOf(v)}',
+                  );
+                },
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 150,
+            child: DropdownButton<int>(
+              style: dropStyle,
+              value: timeouts.contains(after) ? after : null,
+              hint: Text(after == null ? '—' : '$after min'),
               underline: const SizedBox(),
               items: [
-                const DropdownMenuItem(value: '', child: Text('Do nothing')),
-                for (final sc in scenes) DropdownMenuItem(value: sc['id'] as String, child: Text(sc['metadata']['name'] as String)),
+                for (final m in timeouts)
+                  DropdownMenuItem(value: m, child: Text('$m min')),
               ],
-              onChanged: (v) {
-                if (v == null || v == (x.sceneId ?? '')) return;
-                final cfg = v.isEmpty ? setSlot(_cfg(a, h), i, doNothing: true) : setSlot(_cfg(a, h), i, sceneId: v);
-                _writeProgram(a, h, cfg, '${x.start} → ${v.isEmpty ? 'do nothing' : h.nameOf(v)}');
+              onChanged: (m) {
+                if (m != null && m != after) {
+                  _writeProgram(
+                    a,
+                    h,
+                    setSlot(_cfg(a, h), i, after: Duration(minutes: m)),
+                    '${x.start} no motion for $m min',
+                  );
+                }
               },
             ),
           ),
-        ),
-        SizedBox(
-          width: 150,
-          child: DropdownButton<int>(
-            value: timeouts.contains(after) ? after : null,
-            hint: Text(after == null ? '—' : '$after min'),
-            underline: const SizedBox(),
-            items: [for (final m in timeouts) DropdownMenuItem(value: m, child: Text('$m min'))],
-            onChanged: (m) {
-              if (m != null && m != after) {
-                _writeProgram(a, h, setSlot(_cfg(a, h), i, after: Duration(minutes: m)), '${x.start} no motion for $m min');
-              }
-            },
+          SizedBox(
+            width: 120,
+            child: Text(
+              x.afterAction,
+              style: const TextStyle(color: C.secondary),
+            ),
           ),
-        ),
-        SizedBox(width: 120, child: Text(x.afterAction, style: const TextStyle(color: C.secondary))),
-        SizedBox(
-          width: 48,
-          child: IconButton(
-            tooltip: 'Remove this time slot',
-            icon: const Icon(Icons.close, size: 18, color: C.secondary),
-            onPressed: slots.length < 2 ? null : () => _writeProgram(a, h, removeSlot(_cfg(a, h), i), 'remove ${x.start} slot'),
+          SizedBox(
+            width: 48,
+            child: IconButton(
+              tooltip: 'Remove this time slot',
+              icon: const Icon(Icons.close, size: 18, color: C.secondary),
+              onPressed: slots.length < 2
+                  ? null
+                  : () => _writeProgram(
+                      a,
+                      h,
+                      removeSlot(_cfg(a, h), i),
+                      'remove ${x.start} slot',
+                    ),
+            ),
           ),
-        ),
-      ]),
+        ],
+      ),
     );
   }
 
   Future<void> _copyTo(MotionArea from, List<MotionArea> areas, Home h) async {
     final to = await showDialog<MotionArea>(
       context: context,
-      builder: (c) => SimpleDialog(title: const Text('Copy to which area?'), children: [
-        for (final x in areas.where((x) => x.id != from.id))
-          SimpleDialogOption(onPressed: () => Navigator.pop(c, x), child: Text('${x.name} (${h.nameOf(x.roomId)})')),
-      ]),
+      builder: (c) => SimpleDialog(
+        title: const Text('Copy to which area?'),
+        children: [
+          for (final x in areas.where((x) => x.id != from.id))
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(c, x),
+              child: Text('${x.name} (${h.nameOf(x.roomId)})'),
+            ),
+        ],
+      ),
     );
     if (to == null || !mounted) return;
     final overrides = <String, String>{};
     final ok = await showDialog<bool>(
       context: context,
-      builder: (c) => StatefulBuilder(builder: (c, set) {
-        final r = copyMotionProgram(from: from, to: to, h: h, sceneOverrides: overrides);
-        return AlertDialog(
-          title: Text('Copy “${from.name}” to “${to.name}”'),
-          content: SizedBox(
-            width: 460,
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (r.incompatibleReason != null) Text(r.incompatibleReason!),
-              Text('${r.matchedScenes.length} of ${r.matchedScenes.length + r.unmatchedScenes.length} scenes found in ${h.nameOf(to.roomId)}'),
-              for (final u in r.unmatchedScenes)
-                Row(children: [
-                  Expanded(child: Text('“${h.nameOf(u)}” not found', style: const TextStyle(color: C.issue))),
-                  DropdownButton<String>(
-                    hint: const Text('Pick a scene'),
-                    value: overrides[u],
-                    items: [
-                      for (final sc in h.scenesIn(to.roomId))
-                        DropdownMenuItem(value: sc['id'] as String, child: Text(sc['metadata']['name'] as String)),
-                    ],
-                    onChanged: (v) => set(() => overrides[u] = v!),
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) {
+          final r = copyMotionProgram(
+            from: from,
+            to: to,
+            h: h,
+            sceneOverrides: overrides,
+          );
+          return AlertDialog(
+            title: Text('Copy “${from.name}” to “${to.name}”'),
+            content: SizedBox(
+              width: 460,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (r.incompatibleReason != null) Text(r.incompatibleReason!),
+                  Text(
+                    '${r.matchedScenes.length} of ${r.matchedScenes.length + r.unmatchedScenes.length} scenes found in ${h.nameOf(to.roomId)}',
                   ),
-                ]),
-            ]),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-            FilledButton(
-              onPressed: r.incompatibleReason == null && r.unmatchedScenes.isEmpty ? () => Navigator.pop(c, true) : null,
-              child: const Text('Copy'),
+                  for (final u in r.unmatchedScenes)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '“${h.nameOf(u)}” not found',
+                            style: const TextStyle(color: C.issue),
+                          ),
+                        ),
+                        DropdownButton<String>(
+                          style: dropStyle,
+                          hint: const Text('Pick a scene'),
+                          value: overrides[u],
+                          items: [
+                            for (final sc in h.scenesIn(to.roomId))
+                              DropdownMenuItem(
+                                value: sc['id'] as String,
+                                child: Text(sc['metadata']['name'] as String),
+                              ),
+                          ],
+                          onChanged: (v) => set(() => overrides[u] = v!),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
             ),
-          ],
-        );
-      }),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(c, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed:
+                    r.incompatibleReason == null && r.unmatchedScenes.isEmpty
+                    ? () => Navigator.pop(c, true)
+                    : null,
+                child: const Text('Copy'),
+              ),
+            ],
+          );
+        },
+      ),
     );
     if (ok != true) return;
-    final r = copyMotionProgram(from: from, to: to, h: h, sceneOverrides: overrides);
+    final r = copyMotionProgram(
+      from: from,
+      to: to,
+      h: h,
+      sceneOverrides: overrides,
+    );
     final sid = accessoriesScriptId(h);
     if (sid == null) return;
-    s.addChange(WriteProgram(to.programId, r.configuration,
-        scriptId: sid, name: to.name, summary: 'Copy motion program “${from.name}” → “${to.name}”'));
+    s.addChange(
+      WriteProgram(
+        to.programId,
+        r.configuration,
+        scriptId: sid,
+        name: to.name,
+        summary: 'Copy motion program “${from.name}” → “${to.name}”',
+      ),
+    );
   }
 }

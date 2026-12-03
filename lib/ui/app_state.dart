@@ -12,7 +12,11 @@ enum Section { lights, switches, motion, devices }
 /// Everything the screens share: the bridge, the current home, pending
 /// changes and undo history.
 class AppState extends ChangeNotifier {
-  AppState({required this.bridge, required this.undo, this.bridgeLabel = 'Hue Bridge'}) {
+  AppState({
+    required this.bridge,
+    required this.undo,
+    this.bridgeLabel = 'Hue Bridge',
+  }) {
     bridge.onChange = notifyListeners;
     changes.onChange = notifyListeners;
   }
@@ -73,7 +77,11 @@ class AppState extends ChangeNotifier {
   Home get preview {
     var h = home;
     for (final (_, o) in changes.plan(home)) {
-      if (o.method == 'PUT') h = h.apply([{...o.body, 'id': o.id, 'type': o.type, '_event': 'update'}]);
+      if (o.method == 'PUT') {
+        h = h.apply([
+          {...o.body, 'id': o.id, 'type': o.type, '_event': 'update'},
+        ]);
+      }
     }
     return h;
   }
