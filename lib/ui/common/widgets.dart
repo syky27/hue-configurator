@@ -77,3 +77,18 @@ Future<bool> confirm(BuildContext context,
 
 void toast(BuildContext context, String text) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text), behavior: SnackBarBehavior.floating));
+
+/// Raised white panel on the right of a screen (editors, paste, details).
+class SidePanel extends StatelessWidget {
+  const SidePanel({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Material(
+        color: C.panel,
+        elevation: 6,
+        shadowColor: const Color(0x331B1B1A),
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(side: const BorderSide(color: C.border), borderRadius: BorderRadius.circular(12)),
+        child: child,
+      );
+}

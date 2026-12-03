@@ -1,0 +1,102 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hue_setup/core/changes/change_set.dart';
+import 'package:hue_setup/ui/app_state.dart';
+
+import '../support/app.dart';
+import '../support/fixture.dart';
+
+void main() {
+  String dev(AppState s, String n) => s.home.switches().firstWhere((x) => x.name == n).deviceId;
+
+  testWidgets('shows 2 dials and 12 wall modules', (t) async {
+    await pumpApp(t, section: Section.switches);
+    expect(find.text('Tap dial switch · 2'), findsOneWidget);
+    expect(find.text('Wall switch module · 12'), findsOneWidget);
+    expect(find.text('Time scenes · Living Kitchen'), findsWidgets);
+  });
+
+  testWidgets('mismatch banner shows 4 and Fix names adds 4 renames', (t) async {
+    final s = await pumpApp(t, section: Section.switches);
+    expect(find.textContaining('4 programs have a different name'), findsOneWidget);
+    await t.tap(find.text('Fix names'));
+    await t.pump();
+    expect(s.changes.pending.length, 4);
+    expect(s.changes.pending.first.summary, contains('Rename program'));
+  });
+
+  Future<AppState> openPaste(WidgetTester t, List<String> targets) async {
+    final s = await pumpApp(t, section: Section.switches);
+    await t.tap(find.byKey(ValueKey('copy-${dev(s, 'Hallway Entrance Switch')}')));
+    await t.pump();
+    for (final n in targets) {
+      await t.tap(find.byKey(ValueKey('check-${dev(s, n)}')));
+    }
+    await t.pump();
+    await t.tap(find.text('Paste onto ${targets.length}'));
+    await t.pumpAndSettle();
+    return s;
+  }
+
+  testWidgets('paste panel lists 5 matched scenes for Kids bedroom', (t) async {
+    await openPaste(t, ['Hue wall switch module 10', 'Hue wall switch module 12']);
+    expect(find.text('Paste onto 2 switches'), findsOneWidget);
+    expect(find.textContaining('5 of 5 scenes found in Kids bedroom'), findsNWidgets(2));
+  });
+
+  testWidgets('dual rocker is skipped in paste', (t) async {
+    await openPaste(t, ['Hue wall switch module 10', 'Hue wall switch module 11']);
+    expect(find.textContaining('Skipped Hue wall switch module 11'), findsOneWidget);
+    expect(find.text('Apply to 1 switch'), findsOneWidget);
+  });
+
+  testWidgets('apply paste adds 2 WriteProgram changes', (t) async {
+    final s = await openPaste(t, ['Hue wall switch module 10', 'Hue wall switch module 12']);
+    await t.tap(find.text('Apply to 2 switches'));
+    await t.pumpAndSettle();
+    expect(s.changes.pending.whereType<WriteProgram>().length, 2);
+  });
+
+  testWidgets('editing a cell adds a WriteProgram', (t) async {
+    final s = await pumpApp(t, section: Section.switches);
+    final id = dev(s, 'Hallway Kids Switch');
+    await t.tap(find.byKey(ValueKey('cell-$id-0')));
+    await t.pumpAndSettle();
+    expect(find.text('Rocker 1 · Hallway Kids Switch'), findsOneWidget);
+    await t.tap(find.widgetWithText(ChoiceChip, 'All off'));
+    await t.pump();
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    final w = s.changes.pending.single as WriteProgram;
+    expect(jsonEncode(w.configuration), contains('all_off'));
+  });
+
+  testWidgets('bulk edit from a column header changes every selected switch', (t) async {
+    final s = await pumpApp(t, section: Section.switches);
+    await t.tap(find.byKey(ValueKey('check-${dev(s, 'Hallway Kids Switch')}')));
+    await t.tap(find.byKey(ValueKey('check-${dev(s, 'Hallway Living Switch')}')));
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('head-Hue wall switch module-0')));
+    await t.pumpAndSettle();
+    expect(find.text('Rocker 1 · 2 switches'), findsOneWidget);
+    await t.tap(find.widgetWithText(ChoiceChip, 'All off'));
+    await t.pump();
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(s.changes.pending.whereType<WriteProgram>().length, 2);
+  });
+
+  testWidgets('unknown action cell is not editable', (t) async {
+    final rs = loadFixture();
+    final d = findNamed(rs, 'device', 'Hallway Laundry Switch');
+    final p = rs.firstWhere((r) => r['type'] == 'behavior_instance' && r['configuration']['device']?['rid'] == d['id']);
+    (p['configuration']['buttons'] as Map).values.first['on_short_release'] = {'future_thing': {}};
+    await pumpApp(t, section: Section.switches, resources: rs);
+    expect(find.text('Set in the Hue app'), findsOneWidget);
+    await t.tap(find.byKey(ValueKey('cell-${d['id']}-0')));
+    await t.pumpAndSettle();
+    expect(find.text('Rocker 1 · Hallway Laundry Switch'), findsNothing);
+  });
+}

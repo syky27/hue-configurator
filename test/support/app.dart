@@ -21,11 +21,11 @@ Future<(AppState, FakeBridge)> fakeApp({List<Map<String, dynamic>>? resources}) 
   return (s, fake);
 }
 
-Future<AppState> pumpApp(WidgetTester t, {Section section = Section.lights}) async {
+Future<AppState> pumpApp(WidgetTester t, {Section section = Section.lights, List<Map<String, dynamic>>? resources}) async {
   t.view.physicalSize = const Size(1600, 1100);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
-  final (s, _) = await t.runAsync(() => fakeApp()) as (AppState, FakeBridge);
+  final (s, _) = await t.runAsync(() => fakeApp(resources: resources)) as (AppState, FakeBridge);
   s.section = section;
   await t.pumpWidget(MaterialApp(theme: appTheme(), home: Shell(state: s)));
   await t.pump();
