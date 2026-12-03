@@ -192,8 +192,9 @@ class UndoLog {
         );
         continue;
       }
-      if (!jsonEquals(project(now, shape), shape))
+      if (!jsonEquals(project(now, shape), shape)) {
         conflicts.add('${label(now)} was changed after this was applied.');
+      }
       steps.add(PutStep(type, rid, body, 'Put back ${label(was)}'));
     }
     for (final c in e.created) {

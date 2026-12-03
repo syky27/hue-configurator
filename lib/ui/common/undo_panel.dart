@@ -128,8 +128,9 @@ class _UndoListState extends State<_UndoList> {
   Widget build(BuildContext context) => FutureBuilder<List<UndoEntry>>(
     future: _entries,
     builder: (_, snap) {
-      if (!snap.hasData)
+      if (!snap.hasData) {
         return const Center(child: CircularProgressIndicator());
+      }
       final list = snap.data!;
       if (list.isEmpty) {
         return const Center(
