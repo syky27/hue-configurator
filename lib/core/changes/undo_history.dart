@@ -86,6 +86,7 @@ class UndoLog {
         failures.add('${s.summary}: $err');
       }
     }
+    if (failures.isEmpty) await _file(id).delete();
     return failures;
   }
 }

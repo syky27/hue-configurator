@@ -128,4 +128,11 @@ void main() {
     final z = await fake.get('zone', zone.id);
     expect((z!['children'] as List).map((c) => c['rid']), contains(lamp.lightId));
   });
+
+  test('a fully undone entry leaves the history', () async {
+    final d = h.devices().firstWhere((d) => d.name == 'K1');
+    final r = await (ChangeSet()..add(RenameDevice(d.id, 'Kitchen spot 1'))).apply(b, h, undo);
+    await undo.undo(r.undoEntryId!, b);
+    expect(await undo.list(), isEmpty);
+  });
 }

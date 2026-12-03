@@ -1,17 +1,53 @@
-# hue_setup
+# [App name] — a desktop setup tool for Hue Bridges
 
-A new Flutter project.
+An open-source desktop app (macOS, Windows, Linux) for **setting up** a Philips Hue home quickly from a computer:
 
-## Getting Started
+- **Lights & rooms:** rename lights inline, rename many in sequence, move lights between rooms and zones in bulk.
+- **Switches:** every switch and tap dial program in one table. Copy a program and paste it onto other switches; target rooms and scenes are matched for you. Edit one button, or set one button on many switches at once.
+- **Motion:** MotionAware areas: on/off, sensitivity, detection style, and what happens on motion by time of day. Copy a motion program to another area.
+- **Devices:** all devices with connection, battery and firmware state, problems first.
 
-This project is a starting point for a Flutter application.
+Works with Philips Hue. This project is not affiliated with or endorsed by Signify.
 
-A few resources to get you started if this is your first Flutter project:
+## Safety
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+- **Local only.** The app talks only to your bridge on your network, never the Philips cloud.
+- **Read-only by default.** Nothing is written until you click **Allow changes**, which first saves a snapshot of your whole bridge.
+- **Preview, then apply.** Edits collect as pending changes; **Review & apply** writes them.
+- **Undo.** Before every write, what it changes is saved to undo history (kept across restarts).
+- **Stale check.** If something was changed in the Hue app since you edited it, nothing is written.
+- Removing a device can't be undone and always asks first.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+If you use Home Assistant: renaming on the bridge can change names shown in Home Assistant; entity IDs stay the same.
+
+## Run
+
+```sh
+flutter run -d macos              # pair with your bridge (press its link button)
+flutter run -d macos --dart-entrypoint-args=--fake   # demo home, no bridge needed
+```
+
+Flags: `--fake` (demo data), `--bridge-config <file>` (JSON with `ip` and `username`/`appKey`).
+
+## Snapshot and restore from the command line
+
+```sh
+dart run bin/snapshot.dart --bridge-config bridge.json --out backups/
+dart run bin/restore.dart --snapshot backups/<file>.json --bridge-config bridge.json          # dry run
+dart run bin/restore.dart --snapshot backups/<file>.json --bridge-config bridge.json --apply  # asks first
+```
+
+Restore puts back names, rooms, zones, switch and motion programs and motion settings. It does not switch motion areas on or off, and it never touches light state.
+
+## Develop
+
+```sh
+flutter test
+flutter analyze
+```
+
+The bridge layer uses [dart_hue](https://pub.dev/packages/dart_hue) with its local-only mode (a fork until the change is merged upstream).
+
+## License
+
+MIT
