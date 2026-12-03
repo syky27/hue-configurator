@@ -90,7 +90,7 @@ Map<String, dynamic> removeSlot(Map cfg, int index) => _withSlots(cfg, jsonCopy(
 /// Body for a `convenience_area_motion` PUT.
 Map<String, dynamic> convenienceBody({int? sensitivity, String? algorithmMode}) => {
       if (sensitivity != null) 'sensitivity': {'sensitivity': sensitivity},
-      if (algorithmMode != null) 'algorithm_mode': algorithmMode,
+      'algorithm_mode': ?algorithmMode,
     };
 
 /// `from`'s motion program rewritten for area `to`: its room, its motion
