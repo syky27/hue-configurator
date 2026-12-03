@@ -21,7 +21,10 @@ class FakeBridge implements Bridge {
 
   void _write(String method, String type, String id, Map<String, dynamic>? body) {
     if (_failIn != null) {
-      if (_failIn == 0) throw BridgeError('fake failure on $method $type/$id');
+      if (_failIn == 0) {
+        _failIn = null;
+        throw BridgeError('fake failure on $method $type/$id');
+      }
       _failIn = _failIn! - 1;
     }
     writes.add((method: method, type: type, id: id, body: body == null ? null : jsonCopy(body)));
