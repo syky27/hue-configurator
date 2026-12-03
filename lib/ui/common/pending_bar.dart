@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/changes/change_set.dart';
 import '../app_state.dart';
 import '../theme.dart';
+import 'undo_panel.dart';
 
 /// Bottom bar listing changes that are not written yet.
 class PendingBar extends StatelessWidget {
@@ -151,7 +152,7 @@ Future<void> showResult(BuildContext context, AppState state, ApplyResult r) =>
             TextButton(
               onPressed: () async {
                 Navigator.pop(c);
-                await state.undoEntry(r.undoEntryId!);
+                await confirmAndUndo(context, state, r.undoEntryId!);
               },
               child: const Text('Undo'),
             ),

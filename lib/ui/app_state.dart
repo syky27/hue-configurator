@@ -93,8 +93,8 @@ class AppState extends ChangeNotifier {
     return r;
   }
 
-  Future<List<String>> undoEntry(String id) async {
-    final f = await undo.undo(id, bridge);
+  Future<List<String>> applyUndo(String id, UndoPlan plan) async {
+    final f = await undo.applyUndo(id, plan, bridge);
     await load();
     return f;
   }

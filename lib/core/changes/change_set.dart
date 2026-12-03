@@ -270,6 +270,7 @@ class ChangeSet {
           await undo.addCreated(undoId, o.type, id);
         } else {
           await b.put(o.type, o.id!, o.body);
+          await undo.addWritten(undoId, o.type, o.id!, o.body);
         }
         written.add(c.summary);
       } catch (e) {

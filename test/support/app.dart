@@ -34,9 +34,9 @@ Future<AppState> pumpApp(WidgetTester t, {Section section = Section.lights, List
 
 /// Lets real file IO (undo log, snapshots) finish between frames.
 Future<void> settleIo(WidgetTester t) async {
-  for (var i = 0; i < 10; i++) {
+  // pump with time instead of pumpAndSettle: spinners never settle
+  for (var i = 0; i < 25; i++) {
     await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
-    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
   }
-  await t.pumpAndSettle();
 }

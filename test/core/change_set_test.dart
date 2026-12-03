@@ -6,6 +6,7 @@ import 'package:hue_setup/core/changes/change_set.dart';
 import 'package:hue_setup/core/changes/undo_history.dart';
 import 'package:hue_setup/core/home/home.dart';
 import 'package:hue_setup/core/programs/switch_program.dart';
+import 'package:hue_setup/core/safety/restore.dart';
 import 'package:hue_setup/core/safety/write_guard.dart';
 
 import '../support/fixture.dart';
@@ -134,5 +135,41 @@ void main() {
     final r = await (ChangeSet()..add(RenameDevice(d.id, 'Kitchen spot 1'))).apply(b, h, undo);
     await undo.undo(r.undoEntryId!, b);
     expect(await undo.list(), isEmpty);
+  });
+
+  test('undo of a sensitivity change writes only sensitivity, not on-off', () async {
+    final conv = h.ofType('convenience_area_motion').single;
+    final r = await (ChangeSet()
+          ..add(UpdateResource('convenience_area_motion', conv['id'], {'sensitivity': {'sensitivity': 3}}, 'sens')))
+        .apply(b, h, undo);
+    // a schedule switches the area off afterwards
+    await fake.put('convenience_area_motion', conv['id'], {'enabled': false});
+    final plan = await undo.planUndo(r.undoEntryId!, b);
+    final step = plan.steps.single as PutStep;
+    expect(step.body, {'sensitivity': {'sensitivity': 2}});
+    expect(plan.conflicts, isEmpty);
+    await undo.applyUndo(r.undoEntryId!, plan, b);
+    final live = await fake.get('convenience_area_motion', conv['id']);
+    expect(live!['enabled'], isFalse);
+    expect(live['sensitivity']['sensitivity'], 2);
+  });
+
+  test('undo reports a conflict when the resource changed after apply', () async {
+    final a = h.lights().firstWhere((l) => l.name == 'Hue Essential spot 1');
+    final c = h.lights().firstWhere((l) => l.name == 'Hue Essential spot 2');
+    final r1 = await (ChangeSet()..add(MoveToRoom([a.deviceId], room('Kitchen').id))).apply(b, h, undo);
+    final h2 = Home(await fake.getAll());
+    await (ChangeSet()..add(MoveToRoom([c.deviceId], room('Kitchen').id))).apply(b, h2, undo);
+    final plan = await undo.planUndo(r1.undoEntryId!, b);
+    expect(plan.conflicts.join(), contains('Kitchen'));
+  });
+
+  test('undo skips a resource that is gone and warns', () async {
+    final d = h.devices().firstWhere((d) => d.name == 'K1');
+    final r = await (ChangeSet()..add(RenameDevice(d.id, 'Kitchen spot 1'))).apply(b, h, undo);
+    fake = FakeBridge((await fake.getAll()).where((x) => x['id'] != d.id).toList());
+    final plan = await undo.planUndo(r.undoEntryId!, fake);
+    expect(plan.steps, isEmpty);
+    expect(plan.warnings.single, contains('no longer on the bridge'));
   });
 }
