@@ -9,3 +9,5 @@ List<Map<String, dynamic>> loadFixture() {
 
 Map<String, dynamic> findNamed(List<Map<String, dynamic>> rs, String type, String name) =>
     rs.firstWhere((r) => r['type'] == type && (r['metadata']?['name'] ?? r['name']) == name);
+
+Future<Directory> createTempDir() => Directory.systemTemp.createTemp('hue');

@@ -52,7 +52,10 @@ const restorableTypes = {
 /// Types restore may delete when the app created them.
 const _deletableTypes = {'behavior_instance', 'room', 'zone'};
 
-Map<String, dynamic> restorablePart(Map<String, dynamic> r) {
+/// `withMotionToggles`: include the on/off of motion areas. Off by default,
+/// because schedules and the Hue app switch motion areas on and off at runtime
+/// and restoring that blindly could turn motion (and so lights) back on.
+Map<String, dynamic> restorablePart(Map<String, dynamic> r, {bool withMotionToggles = false}) {
   final m = (r['metadata'] as Map?) ?? const {};
   switch (r['type']) {
     case 'device':
@@ -72,16 +75,16 @@ Map<String, dynamic> restorablePart(Map<String, dynamic> r) {
         'children': r['children'],
       };
     case 'motion_area_configuration':
-      return {'enabled': r['enabled'], 'name': r['name']};
+      return {if (withMotionToggles) 'enabled': r['enabled'], 'name': r['name']};
     case 'convenience_area_motion':
       return {
-        'enabled': r['enabled'],
+        if (withMotionToggles) 'enabled': r['enabled'],
         'sensitivity': {'sensitivity': r['sensitivity']?['sensitivity']},
         if (r['algorithm_mode'] != null) 'algorithm_mode': r['algorithm_mode'],
       };
     case 'security_area_motion':
       return {
-        'enabled': r['enabled'],
+        if (withMotionToggles) 'enabled': r['enabled'],
         'sensitivity': {'sensitivity': r['sensitivity']?['sensitivity']},
       };
   }
@@ -120,6 +123,7 @@ RestorePlan planRestore(
   List<Map<String, dynamic>> target,
   List<Map<String, dynamic>> live, {
   Set<String>? onlyIds,
+  bool includeMotionToggles = false,
 }) {
   bool inScope(Map<String, dynamic> r) =>
       restorableTypes.contains(r['type']) && (onlyIds == null || onlyIds.contains(r['id']));
@@ -136,7 +140,7 @@ RestorePlan planRestore(
   }
 
   for (final t in target.where(inScope)) {
-    final want = restorablePart(t);
+    final want = restorablePart(t, withMotionToggles: includeMotionToggles);
     final l = liveById[t['id']];
     if (l == null) {
       if (t['type'] == 'behavior_instance') {
@@ -147,7 +151,7 @@ RestorePlan planRestore(
       }
       continue;
     }
-    if (jsonEquals(want, restorablePart(l))) continue;
+    if (jsonEquals(want, restorablePart(l, withMotionToggles: includeMotionToggles))) continue;
     if (!refsOk(want, t)) continue;
     final step = PutStep(t['type'] as String, t['id'] as String, want, 'Restore ${_label(t)}');
     final losesChildren = (t['type'] == 'room' || t['type'] == 'zone') &&

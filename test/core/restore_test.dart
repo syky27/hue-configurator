@@ -120,4 +120,16 @@ void main() {
     expect(await applyRestore(planRestore(target, live), b), isEmpty);
     expect(planRestore(target, await b.getAll()).steps, isEmpty);
   });
+
+  test('motion area on-off is not restored by default', () {
+    live.firstWhere((r) => r['type'] == 'motion_area_configuration')['enabled'] = false;
+    live.firstWhere((r) => r['type'] == 'convenience_area_motion')['enabled'] = false;
+    expect(planRestore(target, live).steps, isEmpty);
+  });
+
+  test('motion area on-off is restored when asked (undo)', () {
+    final m = live.firstWhere((r) => r['type'] == 'motion_area_configuration')..['enabled'] = false;
+    final s = planRestore(target, live, includeMotionToggles: true).steps.single as PutStep;
+    expect((s.id, s.body['enabled']), (m['id'], true));
+  });
 }
