@@ -11,8 +11,6 @@ import '../theme.dart';
 import 'cell_editor.dart';
 import 'paste_panel.dart';
 
-const editableModels = {'Hue wall switch module', 'Hue tap dial switch'};
-
 class SwitchesScreen extends StatefulWidget {
   const SwitchesScreen({super.key, required this.state});
   final AppState state;
@@ -394,7 +392,10 @@ class _SwitchesScreenState extends State<SwitchesScreen> {
                 size: 18,
                 color: C.secondary,
               ),
-              onPressed: r.programId == null ? null : () => _copy(r),
+              onPressed:
+                  r.programId == null || !editableModels.contains(r.model)
+                  ? null
+                  : () => _copy(r),
             ),
           ),
         ],

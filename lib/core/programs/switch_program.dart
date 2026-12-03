@@ -1,6 +1,10 @@
 import '../bridge/bridge.dart';
 import '../home/home.dart';
+import 'event_spec.dart';
 import 'scene_match.dart';
+
+/// Switch models this app can edit; others are shown read-only.
+const editableModels = {'Hue wall switch module', 'Hue tap dial switch'};
 
 /// One column of the switch table: a button (or the dial) with what a press
 /// and a hold (dial: turning to minimum) do.
@@ -103,7 +107,8 @@ List<ButtonColumn> columnsFor(SwitchRow s, Home h) {
         id,
         hasPress ? press ?? 'Set in the Hue app' : null,
         hasHold ? hold ?? 'Set in the Hue app' : null,
-        (!hasPress || press != null) && (!hasHold || hold != null),
+        (!hasPress || specFromValue(e['on_short_release'], h) != null) &&
+            (!hasHold || specFromValue(e['on_long_press'], h) != null),
       ),
     );
   }
@@ -176,6 +181,8 @@ PasteResult pasteProgram({
   String? reason;
   if (src == null) {
     reason = '${source.name} has no program to copy';
+  } else if (!editableModels.contains(source.model)) {
+    reason = '${source.model} switches: edit in the Hue app';
   } else if (source.model != target.model) {
     reason =
         '${target.name} is a ${target.model}; the source is a ${source.model}';
@@ -189,6 +196,8 @@ PasteResult pasteProgram({
 
   final cfg = jsonCopy(src!);
   cfg['device'] = {'rid': target.deviceId, 'rtype': 'device'};
+  final modelId = h.byId(target.deviceId)?['product_data']?['model_id'];
+  if (modelId != null) cfg['model_id'] = modelId;
   final idMap = {
     for (final c in source.buttonIds.keys)
       if (target.buttonIds[c] != null)
@@ -243,14 +252,14 @@ PasteResult pasteProgram({
       h,
       overrides: sceneOverrides,
     );
-    for (final part in ['buttons', 'rotaries']) {
-      final m = cfg[part] as Map?;
-      if (m == null) continue;
-      for (final k in m.keys.toList()) {
-        final entry = m[k] as Map<String, dynamic>;
-        if (entry.remove('_retarget') == true) {
-          m[k] = replaceScenes(entry, match.mapped);
-        }
+  }
+  for (final part in ['buttons', 'rotaries']) {
+    final m = cfg[part] as Map?;
+    if (m == null) continue;
+    for (final k in m.keys.toList()) {
+      final entry = m[k] as Map<String, dynamic>;
+      if (entry.remove('_retarget') == true && match.mapped.isNotEmpty) {
+        m[k] = replaceScenes(entry, match.mapped);
       }
     }
   }
@@ -269,9 +278,11 @@ Map<String, dynamic> setEvent(
   String event,
   Object? value, {
   List<Map<String, dynamic>>? where,
+  bool rotary = false,
 }) {
   final cfg = jsonCopy(Map<String, dynamic>.from(configuration));
-  final part = (cfg['rotaries'] as Map?)?.containsKey(resourceId) == true
+  final part =
+      rotary || (cfg['rotaries'] as Map?)?.containsKey(resourceId) == true
       ? 'rotaries'
       : 'buttons';
   final entries = (cfg[part] ??= <String, dynamic>{}) as Map;
@@ -283,4 +294,32 @@ Map<String, dynamic> setEvent(
   }
   if (where != null) entry['where'] = where;
   return cfg;
+}
+
+/// After a button's target group changed for `editedEvent`, its other events
+/// still recall scenes of the old group. Matches them by name in `groupId`.
+({Map<String, dynamic> configuration, List<String> unmatched})
+rematchOtherEvents(
+  Map configuration,
+  String resourceId,
+  String editedEvent,
+  String groupId,
+  Home h,
+) {
+  final cfg = jsonCopy(Map<String, dynamic>.from(configuration));
+  final part = (cfg['rotaries'] as Map?)?.containsKey(resourceId) == true
+      ? 'rotaries'
+      : 'buttons';
+  final entry = ((cfg[part] as Map?) ?? const {})[resourceId] as Map?;
+  final unmatched = <String>[];
+  if (entry == null) return (configuration: cfg, unmatched: unmatched);
+  for (final k in entry.keys.toList()) {
+    if (k == editedEvent || k == 'where') continue;
+    final ids = sceneIdsIn(entry[k]).toList();
+    if (ids.isEmpty) continue;
+    final m = matchScenes(ids, groupId, h);
+    unmatched.addAll(m.unmatched.map(h.nameOf));
+    entry[k] = replaceScenes(entry[k], m.mapped);
+  }
+  return (configuration: cfg, unmatched: unmatched);
 }

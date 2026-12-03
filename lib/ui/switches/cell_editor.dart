@@ -82,10 +82,16 @@ class _CellEditorState extends State<CellEditor> {
     _load();
   }
 
+  /// The event uses an action this app cannot read; saving would lose it.
+  bool _readOnly = false;
+
   void _load() {
     final t = widget.targets.first;
-    _spec =
-        specFromValue(_entry(t)?[_event], h) ?? EventSpec(EventKind.nothing);
+    final read = _dial
+        ? EventSpec(EventKind.nothing)
+        : specFromValue(_entry(t)?[_event], h);
+    _readOnly = read == null;
+    _spec = read ?? EventSpec(EventKind.nothing);
     _kind = _spec.kind;
     _slots = [..._spec.slots];
     _cycle = [..._spec.cycle];
@@ -139,6 +145,7 @@ class _CellEditorState extends State<CellEditor> {
       if (_dial) {
         final e = _entry(t) ?? const {};
         next = setEvent(
+          rotary: true,
           cfg,
           res,
           'on_dim_on',
@@ -151,12 +158,23 @@ class _CellEditorState extends State<CellEditor> {
           where: where,
         );
         next = setEvent(
+          rotary: true,
           next,
           res,
           'on_dim_off',
           e['on_dim_off'] ?? {'action': 'all_off'},
         );
       } else {
+        if (_bulk) {
+          final col = columnsFor(
+            t,
+            h,
+          ).where((c) => c.resourceId == res).firstOrNull;
+          if (col != null && !col.editable) {
+            skipped.add('${t.name} (set in the Hue app)');
+            continue;
+          }
+        }
         final built = buildValue(_edited, group, h);
         if (built.unmatched.isNotEmpty) {
           skipped.add(
@@ -165,6 +183,17 @@ class _CellEditorState extends State<CellEditor> {
           continue;
         }
         next = setEvent(cfg, res, _event, built.value, where: where);
+        if (group != _currentGroup(t)) {
+          // press and hold share the button's target: move the other event's scenes too
+          final moved = rematchOtherEvents(next, res, _event, group, h);
+          if (moved.unmatched.isNotEmpty) {
+            skipped.add(
+              '${t.name} (the other action uses ${moved.unmatched.join(', ')}, not in ${h.nameOf(group)})',
+            );
+            continue;
+          }
+          next = moved.configuration;
+        }
       }
       if (pendingNew != null) widget.state.changes.pending.remove(pendingNew);
       final what = _dial
@@ -195,7 +224,15 @@ class _CellEditorState extends State<CellEditor> {
     final preview = _bulk || _dial || _group == null
         ? null
         : buildValue(_edited, _group!, h);
-    final blocked = preview != null && preview.unmatched.isNotEmpty;
+    final incomplete =
+        !_dial &&
+        ((_kind == EventKind.oneScene && _scene == null) ||
+            (_kind == EventKind.timeScenes && _slots.isEmpty) ||
+            (_kind == EventKind.sceneCycle && _cycle.isEmpty));
+    final blocked =
+        _readOnly ||
+        incomplete ||
+        (preview != null && preview.unmatched.isNotEmpty);
     final title =
         '${widget.label} · ${_bulk ? '${widget.targets.length} switches' : widget.targets.first.name}';
 
@@ -286,7 +323,11 @@ class _CellEditorState extends State<CellEditor> {
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
-              'Not in ${h.nameOf(_group!)}: ${preview.unmatched.join(', ')}',
+              _readOnly
+                  ? 'This action is set up in a way only the Hue app can edit.'
+                  : incomplete
+                  ? 'Pick at least one scene or time.'
+                  : 'Not in ${h.nameOf(_group!)}: ${preview!.unmatched.join(', ')}',
               style: const TextStyle(color: C.issue),
             ),
           ),

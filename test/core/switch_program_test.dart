@@ -209,4 +209,136 @@ void main() {
       'Hue Accessories',
     );
   });
+
+  test('an action the editor cannot read is shown but not editable', () {
+    final rs = loadFixture();
+    final src = findNamed(rs, 'device', 'Hallway Entrance Switch');
+    final prog = rs.firstWhere(
+      (r) =>
+          r['type'] == 'behavior_instance' &&
+          r['configuration']['device']?['rid'] == src['id'],
+    );
+    final scene = Home(rs)
+        .scenesIn(Home(rs).rooms().firstWhere((r) => r.name == 'Hallway').id)
+        .first;
+    (prog['configuration']['buttons'] as Map).values.first['on_short_release'] =
+        {
+          'recall_single': [
+            {
+              'action': {
+                'recall': {'rid': scene['id'], 'rtype': 'scene'},
+              },
+            },
+          ],
+        };
+    final h2 = Home(rs);
+    final col = columnsFor(
+      h2.switches().firstWhere((s) => s.name == 'Hallway Entrance Switch'),
+      h2,
+    ).first;
+    expect(col.press, contains(scene['metadata']['name']));
+    expect(col.editable, isFalse);
+  });
+
+  test('paste between switch models the app cannot edit is refused', () {
+    final rs = loadFixture();
+    for (final d in rs.where(
+      (r) =>
+          r['type'] == 'device' &&
+          (r['metadata']['name'] as String).startsWith(
+            'Hue wall switch module',
+          ),
+    )) {
+      d['product_data']['product_name'] = 'Hue dimmer switch';
+    }
+    final h2 = Home(rs);
+    final r = pasteProgram(
+      source: h2.switches().firstWhere(
+        (s) => s.name == 'Hue wall switch module 10',
+      ),
+      target: h2.switches().firstWhere(
+        (s) => s.name == 'Hue wall switch module 12',
+      ),
+      h: h2,
+    );
+    expect(r.incompatibleReason, contains('edit in the Hue app'));
+  });
+
+  test('paste uses the target device model id', () {
+    final rs = loadFixture();
+    findNamed(
+      rs,
+      'device',
+      'Hue wall switch module 10',
+    )['product_data']['model_id'] = 'RDM001';
+    final h2 = Home(rs);
+    final r = pasteProgram(
+      source: h2.switches().firstWhere(
+        (s) => s.name == 'Hallway Entrance Switch',
+      ),
+      target: h2.switches().firstWhere(
+        (s) => s.name == 'Hue wall switch module 10',
+      ),
+      h: h2,
+    );
+    expect(r.configuration['model_id'], 'RDM001');
+  });
+
+  test(
+    'setting the dial of a switch without a program writes it under rotaries',
+    () {
+      final d = sw('Dial Living Room');
+      final c = setEvent(emptyConfiguration(d, h), d.rotaryId!, 'on_dim_on', {
+        'recall_single': [],
+      }, rotary: true);
+      expect((c['rotaries'] as Map).keys, [d.rotaryId]);
+      expect(c['buttons'] as Map, isEmpty);
+    },
+  );
+
+  test('no internal marker reaches the configuration', () {
+    final rs = loadFixture();
+    final src = findNamed(rs, 'device', 'Hallway Entrance Switch');
+    final prog = rs.firstWhere(
+      (r) =>
+          r['type'] == 'behavior_instance' &&
+          r['configuration']['device']?['rid'] == src['id'],
+    );
+    (prog['configuration']['buttons'] as Map).values.first['on_short_release'] =
+        {'action': 'all_off'};
+    final h2 = Home(rs);
+    final r = pasteProgram(
+      source: h2.switches().firstWhere(
+        (s) => s.name == 'Hallway Entrance Switch',
+      ),
+      target: h2.switches().firstWhere(
+        (s) => s.name == 'Hue wall switch module 10',
+      ),
+      h: h2,
+      retargetGroupId: roomId('Kids bedroom'),
+    );
+    expect(jsonEncode(r.configuration), isNot(contains('_retarget')));
+  });
+
+  test('moving a button to another room rematches the other event scenes', () {
+    final d = sw('Dial Living Room');
+    final b1 = d.buttonIds[1]!;
+    final cfg = h.byId(d.programId!)!['configuration'] as Map;
+    // press moves from Living Kitchen to Kids bedroom; hold keeps time scenes that must follow
+    final moved = rematchOtherEvents(
+      cfg,
+      b1,
+      'on_short_release',
+      roomId('Kids bedroom'),
+      h,
+    );
+    expect(moved.unmatched, isEmpty);
+    final hold = jsonEncode(
+      moved.configuration['buttons'][b1]['on_long_press'],
+    );
+    for (final s in h.scenesIn(roomId('Kids bedroom'))) {
+      if (hold.contains(s['id'])) return;
+    }
+    fail('hold scenes were not moved to Kids bedroom');
+  });
 }
