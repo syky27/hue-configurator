@@ -20,6 +20,28 @@ class FakeBridge implements Bridge {
   final List<WriteRecord> writes = [];
   final _events = StreamController<List<Map<String, dynamic>>>.broadcast();
   int? _failIn;
+  int? _timeoutIn;
+
+  /// Every call throws, like an unreachable bridge.
+  bool offline = false;
+
+  /// The write after `n` successful ones is applied but then reports a
+  /// timeout, like a slow real bridge.
+  void timeoutAfter(int n) => _timeoutIn = n;
+
+  void _reachable() {
+    if (offline) throw BridgeError('cannot reach bridge (fake offline)');
+  }
+
+  /// Throws a timeout after the write if [timeoutAfter] says so.
+  void _maybeTimeout() {
+    if (_timeoutIn == null) return;
+    if (_timeoutIn == 0) {
+      _timeoutIn = null;
+      throw BridgeError('bridge did not answer in time (fake)');
+    }
+    _timeoutIn = _timeoutIn! - 1;
+  }
 
   /// The write after `n` successful ones throws [BridgeError].
   void failAfter(int n) => _failIn = n;
@@ -46,11 +68,14 @@ class FakeBridge implements Bridge {
   }
 
   @override
-  Future<List<Map<String, dynamic>>> getAll() async =>
-      _rs.values.map(jsonCopy).toList();
+  Future<List<Map<String, dynamic>>> getAll() async {
+    _reachable();
+    return _rs.values.map(jsonCopy).toList();
+  }
 
   @override
   Future<Map<String, dynamic>?> get(String type, String id) async {
+    _reachable();
     final r = _rs[id];
     return r != null && r['type'] == type ? jsonCopy(r) : null;
   }
@@ -66,6 +91,7 @@ class FakeBridge implements Bridge {
     _events.add([
       {...jsonCopy(body), 'id': id, 'type': type, '_event': 'update'},
     ]);
+    _maybeTimeout();
   }
 
   @override
@@ -76,6 +102,7 @@ class FakeBridge implements Bridge {
     _events.add([
       {...jsonCopy(_rs[id]!), '_event': 'add'},
     ]);
+    _maybeTimeout();
     return id;
   }
 

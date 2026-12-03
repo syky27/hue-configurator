@@ -237,45 +237,103 @@ class ChangeSet {
       for (final (_, o) in steps)
         if (o.id != null) o.id!: o.type,
     };
+    String? owner(Map body) =>
+        (body['configuration']?['device']?['rid'] ??
+                body['configuration']?['source']?['rid'])
+            as String?;
     final before = <Map<String, dynamic>>[];
-    for (final e in targets.entries) {
-      final live = await b.get(e.value, e.key);
-      final seen = h.byId(e.key);
-      if (live == null || seen == null) {
-        return ApplyResult(
-          staleReason: '${h.nameOf(e.key)} is no longer on the bridge.',
-        );
-      }
-      if (!jsonEquals(
-        restorablePart(live, withToggles: true),
-        restorablePart(seen, withToggles: true),
-      )) {
-        return ApplyResult(
-          staleReason:
-              '“${h.nameOf(e.key)}” was changed on the bridge (maybe in the Hue app) since you edited it. Reload and try again.',
-        );
-      }
-      before.add(live);
-    }
-    final undoId = await undo.record(
-      before,
-      pending.map((c) => c.summary).join('; '),
-    );
-    final written = <String>[], failed = <String>[];
-    for (var i = 0; i < steps.length; i++) {
-      final (c, o) = steps[i];
-      try {
-        if (o.method == 'POST') {
-          final id = await b.post(o.type, o.body);
-          await undo.addCreated(undoId, o.type, id);
-        } else {
-          await b.put(o.type, o.id!, o.body);
-          await undo.addWritten(undoId, o.type, o.id!, o.body);
+    final knownIds = <String>{};
+    String undoId;
+    try {
+      for (final e in targets.entries) {
+        final live = await b.get(e.value, e.key);
+        final seen = h.byId(e.key);
+        if (live == null || seen == null) {
+          return ApplyResult(
+            staleReason: '${h.nameOf(e.key)} is no longer on the bridge.',
+          );
         }
+        if (!jsonEquals(
+          restorablePart(live, withToggles: true),
+          restorablePart(seen, withToggles: true),
+        )) {
+          return ApplyResult(
+            staleReason:
+                '“${h.nameOf(e.key)}” was changed on the bridge (maybe in the Hue app) since you edited it.',
+          );
+        }
+        before.add(live);
+      }
+      final posts = steps.where((x) => x.$2.method == 'POST').toList();
+      if (posts.isNotEmpty) {
+        final all = await b.getAll();
+        knownIds.addAll(all.map((r) => r['id'] as String));
+        for (final (_, o) in posts) {
+          final who = owner(o.body);
+          if (who != null &&
+              all.any(
+                (r) => r['type'] == 'behavior_instance' && owner(r) == who,
+              )) {
+            return ApplyResult(
+              staleReason:
+                  '“${h.nameOf(who)}” already has a program on the bridge now.',
+            );
+          }
+        }
+      }
+      undoId = await undo.record(
+        before,
+        pending.map((c) => c.summary).join('; '),
+      );
+    } catch (e) {
+      return ApplyResult(
+        blockedReason: 'Cannot read the bridge, so nothing was written: $e',
+      );
+    }
+
+    bool timedOut(Object e) => '$e'.contains('did not answer in time');
+    final written = <String>[], failed = <String>[];
+    var i = 0;
+    while (i < steps.length) {
+      final c = steps[i].$1;
+      String? error;
+      for (; i < steps.length && steps[i].$1 == c; i++) {
+        final o = steps[i].$2;
+        if (error != null) continue;
+        try {
+          if (o.method == 'POST') {
+            await undo.addCreated(undoId, o.type, await b.post(o.type, o.body));
+          } else {
+            await b.put(o.type, o.id!, o.body);
+            await undo.addWritten(undoId, o.type, o.id!, o.body);
+          }
+        } catch (e) {
+          if (timedOut(e)) {
+            error = 'may have been written (the bridge did not answer in time)';
+            if (o.method == 'PUT') {
+              await undo.addWritten(undoId, o.type, o.id!, o.body);
+            } else {
+              // look for the program the bridge may have created anyway
+              try {
+                for (final r in await b.getAll()) {
+                  if (r['type'] == o.type &&
+                      !knownIds.contains(r['id']) &&
+                      owner(r) == owner(o.body)) {
+                    await undo.addCreated(undoId, o.type, r['id'] as String);
+                  }
+                }
+              } catch (_) {}
+            }
+          } else {
+            error = '$e';
+          }
+        }
+      }
+      if (error == null) {
         written.add(c.summary);
-      } catch (e) {
-        failed.add('${c.summary}: $e');
-        for (final (c2, _) in steps.skip(i + 1)) {
+      } else {
+        failed.add('${c.summary}: $error');
+        for (final c2 in steps.skip(i).map((x) => x.$1).toSet()) {
           failed.add('${c2.summary}: not attempted');
         }
         break;

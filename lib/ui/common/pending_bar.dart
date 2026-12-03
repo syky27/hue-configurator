@@ -148,6 +148,14 @@ Future<void> showResult(BuildContext context, AppState state, ApplyResult r) =>
           ),
         ),
         actions: [
+          if (r.staleReason != null)
+            TextButton(
+              onPressed: () async {
+                Navigator.pop(c);
+                await state.rebase();
+              },
+              child: const Text('Keep my changes on top'),
+            ),
           if (r.undoEntryId != null && r.written.isNotEmpty)
             TextButton(
               onPressed: () async {

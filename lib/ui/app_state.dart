@@ -65,7 +65,26 @@ class AppState extends ChangeNotifier {
   /// made is kept, so apply can tell if the bridge changed meanwhile.
   void addChange(Change c) {
     if (changes.pending.isEmpty) _editedFrom = home;
+    if (c is WriteProgram && c.programId == null) {
+      // only one new program per switch or motion area
+      String? owner(Map cfg) =>
+          (cfg['device']?['rid'] ?? cfg['source']?['rid']) as String?;
+      final who = owner(c.configuration);
+      changes.pending.removeWhere(
+        (p) =>
+            p is WriteProgram &&
+            p.programId == null &&
+            owner(p.configuration) == who,
+      );
+    }
     changes.add(c);
+  }
+
+  /// Keeps the pending changes but checks them against the bridge as it is
+  /// now (after a "changed since you edited it" warning).
+  Future<void> rebase() async {
+    await load();
+    _editedFrom = home;
   }
 
   void discardChanges() {

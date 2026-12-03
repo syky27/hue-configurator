@@ -238,4 +238,102 @@ void main() {
     expect(plan.steps, isEmpty);
     expect(plan.warnings.single, contains('no longer on the bridge'));
   });
+
+  test(
+    'unreachable bridge during the check gives a clear reason and writes nothing',
+    () async {
+      final d = h.devices().firstWhere((d) => d.name == 'K1');
+      fake.offline = true;
+      final r = await (ChangeSet()..add(RenameDevice(d.id, 'x'))).apply(
+        b,
+        h,
+        undo,
+      );
+      expect(r.blockedReason, contains('Cannot read the bridge'));
+      fake.offline = false;
+      expect(fake.writes, isEmpty);
+    },
+  );
+
+  test(
+    'a timed-out write is reported as maybe written and kept for undo',
+    () async {
+      final d = h.devices().firstWhere((d) => d.name == 'K1');
+      fake.timeoutAfter(0);
+      final r = await (ChangeSet()..add(RenameDevice(d.id, 'Kitchen spot 1')))
+          .apply(b, h, undo);
+      expect(r.failed.single, contains('may have been written'));
+      final plan = await undo.planUndo(r.undoEntryId!, b);
+      expect((plan.steps.single as PutStep).body['metadata']['name'], 'K1');
+    },
+  );
+
+  test(
+    'a timed-out new program is still recorded so undo can delete it',
+    () async {
+      final rs = loadFixture();
+      final target = findNamed(rs, 'device', 'Hue wall switch module 12');
+      rs.removeWhere(
+        (r) =>
+            r['type'] == 'behavior_instance' &&
+            r['configuration']['device']?['rid'] == target['id'],
+      );
+      fake = FakeBridge(rs);
+      b = GuardedBridge(fake, takeSnapshot: () async {});
+      await b.enableWrites();
+      h = Home(rs);
+      final paste = pasteProgram(
+        source: sw('Hallway Entrance Switch'),
+        target: sw('Hue wall switch module 12'),
+        h: h,
+      );
+      fake.timeoutAfter(0);
+      final r =
+          await (ChangeSet()..add(
+                WriteProgram(
+                  null,
+                  paste.configuration,
+                  scriptId: accessoriesScriptId(h)!,
+                  name: 'm12',
+                ),
+              ))
+              .apply(b, h, undo);
+      expect(r.failed.single, contains('may have been written'));
+      final plan = await undo.planUndo(r.undoEntryId!, b);
+      expect(plan.steps.single, isA<DeleteStep>());
+    },
+  );
+
+  test(
+    'a new program is refused when the switch already got one on the bridge',
+    () async {
+      final s = sw('Hue wall switch module 12');
+      final r =
+          await (ChangeSet()..add(
+                WriteProgram(
+                  null,
+                  {
+                    'device': {'rid': s.deviceId, 'rtype': 'device'},
+                  },
+                  scriptId: accessoriesScriptId(h)!,
+                  name: 'x',
+                ),
+              ))
+              .apply(b, h, undo);
+      expect(r.staleReason, contains('already has a program'));
+      expect(fake.writes, isEmpty);
+    },
+  );
+
+  test('a change is listed once when one of its writes fails', () async {
+    final s = sw('Hallway Kids Switch');
+    fake.failAfter(1); // device rename succeeds, program rename fails
+    final r =
+        await (ChangeSet()..add(
+              RenameDevice(s.deviceId, 'Kids hall', programId: s.programId),
+            ))
+            .apply(b, h, undo);
+    expect(r.written, isEmpty);
+    expect(r.failed.length, 1);
+  });
 }
