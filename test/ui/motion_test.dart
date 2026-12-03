@@ -1,0 +1,51 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hue_setup/core/changes/change_set.dart';
+import 'package:hue_setup/ui/app_state.dart';
+
+import '../support/app.dart';
+
+void main() {
+  testWidgets('shows hallway area with 7 slots and sensor lights', (t) async {
+    await pumpApp(t, section: Section.motion);
+    expect(find.text('Hallway MotionAware area'), findsWidgets);
+    expect(find.byWidgetPredicate((w) => w.key is ValueKey && '${(w.key as ValueKey).value}'.startsWith('slot-row-')), findsNWidgets(7));
+    expect(find.text('Hue color lamp 1'), findsOneWidget);
+    expect(find.text('Motion 17 Evening'), findsOneWidget);
+  });
+
+  testWidgets('sensitivity change adds a convenience_area_motion update', (t) async {
+    final s = await pumpApp(t, section: Section.motion);
+    final slider = t.widget<Slider>(find.byKey(const ValueKey('sensitivity')));
+    slider.onChanged!(3);
+    slider.onChangeEnd!(3);
+    await t.pump();
+    final c = s.changes.pending.single as UpdateResource;
+    expect(c.type, 'convenience_area_motion');
+    expect(c.body, {'sensitivity': {'sensitivity': 3}});
+    expect(find.text('Sensitivity · 3 of 4'.toUpperCase()), findsOneWidget);
+  });
+
+  testWidgets('slot scene change adds WriteProgram', (t) async {
+    final s = await pumpApp(t, section: Section.motion);
+    await t.tap(find.byKey(const ValueKey('slot-scene-3')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Relax').last);
+    await t.pumpAndSettle();
+    final w = s.changes.pending.single as WriteProgram;
+    final relax = s.home.scenesIn(s.home.motionAreas().single.roomId).firstWhere((x) => x['metadata']['name'] == 'Relax')['id'];
+    expect(jsonEncode(w.configuration['motion']['when']['timeslots'][3]), contains(relax));
+    expect(find.text('Relax'), findsWidgets);
+  });
+
+  testWidgets('motion on-off is a change on the area', (t) async {
+    final s = await pumpApp(t, section: Section.motion);
+    await t.tap(find.byKey(const ValueKey('area-enabled')));
+    await t.pump();
+    final c = s.changes.pending.single as UpdateResource;
+    expect(c.type, 'motion_area_configuration');
+    expect(c.body.keys, ['enabled']);
+  });
+}
