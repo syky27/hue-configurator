@@ -31,3 +31,12 @@ Future<AppState> pumpApp(WidgetTester t, {Section section = Section.lights}) asy
   await t.pump();
   return s;
 }
+
+/// Lets real file IO (undo log, snapshots) finish between frames.
+Future<void> settleIo(WidgetTester t) async {
+  for (var i = 0; i < 10; i++) {
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+    await t.pump();
+  }
+  await t.pumpAndSettle();
+}
