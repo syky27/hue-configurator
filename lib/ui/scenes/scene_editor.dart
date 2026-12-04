@@ -1,0 +1,523 @@
+import 'package:flutter/material.dart';
+
+import '../../core/changes/change_set.dart';
+import '../../core/home/home.dart';
+import '../../core/scenes/scene_model.dart';
+import '../app_state.dart';
+import '../common/widgets.dart';
+import '../theme.dart';
+import 'color_picker.dart';
+
+/// Light ids of a room, zone or the whole home.
+List<String> lightsOfGroup(Home h, String groupId) {
+  final g = h.byId(groupId);
+  if (g == null) return const [];
+  if (g['type'] == 'bridge_home') {
+    return [for (final l in h.ofType('light')) l['id'] as String];
+  }
+  return h.lightIdsIn(g);
+}
+
+String kindOf(LightCaps c) => c.gradientPoints > 0
+    ? 'Gradient'
+    : c.color
+    ? 'Colour'
+    : c.white
+    ? 'White only'
+    : 'Brightness only';
+
+/// Creates a scene (sceneId null) or edits one, for the lights of one group.
+class SceneEditor extends StatefulWidget {
+  const SceneEditor({
+    super.key,
+    required this.state,
+    required this.groupId,
+    this.sceneId,
+    required this.onClose,
+  });
+  final AppState state;
+  final String groupId;
+  final String? sceneId;
+  final VoidCallback onClose;
+  @override
+  State<SceneEditor> createState() => _SceneEditorState();
+}
+
+class _SceneEditorState extends State<SceneEditor> {
+  late final Home h = widget.state.preview;
+  late final List<String> ids = lightsOfGroup(h, widget.groupId);
+  late final Map<String, LightCaps> caps = {
+    for (final id in ids) id: LightCaps.of(h.byId(id)!),
+  };
+  late final Map<String, LightSetting> settings;
+  late final TextEditingController name;
+  final selected = <String>{};
+  late List<XY> palette = [
+    for (final c in const [
+      Color(0xFFFF8A3D),
+      Color(0xFFE0577A),
+      Color(0xFF8E5BD6),
+      Color(0xFFFFB46B),
+    ])
+      rgbToXy(c.r, c.g, c.b),
+  ];
+  String tab = 'colour';
+  XY? pickXy;
+  int? pickMirek;
+  double pickBri = 70;
+
+  Map<String, dynamic>? get scene =>
+      widget.sceneId == null ? null : h.byId(widget.sceneId!);
+
+  @override
+  void initState() {
+    super.initState();
+    final existing = scene == null
+        ? <String, LightSetting>{}
+        : settingsFromScene(scene!);
+    settings = {
+      for (final id in ids)
+        id:
+            existing[id] ??
+            (scene != null
+                ? const LightSetting(on: false, brightness: 100)
+                : LightSetting(
+                    on: true,
+                    brightness: 100,
+                    mirek: caps[id]!.white ? 370 : null,
+                  )),
+    };
+    name = TextEditingController(
+      text: scene?['metadata']?['name'] as String? ?? '',
+    );
+  }
+
+  void _spread(Iterable<String> target) {
+    final out = spreadPalette(
+      palette,
+      target.toList(),
+      caps,
+      brightness: pickBri,
+    );
+    setState(() => settings.addAll(out));
+  }
+
+  void _apply() {
+    setState(() {
+      for (final id in selected) {
+        final s = settings[id]!;
+        settings[id] = tab == 'colour' && pickXy != null
+            ? s.copyWith(on: true, brightness: pickBri, xy: pickXy)
+            : tab == 'white' && pickMirek != null
+            ? s.copyWith(
+                on: true,
+                brightness: pickBri,
+                mirek: pickMirek,
+                white: true,
+              )
+            : s.copyWith(on: true, brightness: pickBri);
+      }
+    });
+  }
+
+  Map<String, Map<String, dynamic>> _actions() {
+    final out = {for (final id in ids) id: actionFor(caps[id]!, settings[id]!)};
+    // lights that left the group keep their action unchanged
+    for (final a in scene?['actions'] as List? ?? const []) {
+      final rid = a['target']['rid'] as String;
+      if (!out.containsKey(rid)) {
+        out[rid] = Map<String, dynamic>.from(a['action'] as Map);
+      }
+    }
+    return out;
+  }
+
+  Future<void> _tryOn() async {
+    try {
+      for (final id in ids) {
+        await widget.state.bridge.put(
+          'light',
+          id,
+          actionFor(caps[id]!, settings[id]!),
+        );
+      }
+    } catch (e) {
+      if (mounted) toast(context, '$e');
+    }
+  }
+
+  void _save() {
+    final n = name.text.trim();
+    if (n.isEmpty) {
+      toast(context, 'Give the scene a name first.');
+      return;
+    }
+    final g = h.byId(widget.groupId)!;
+    final actions = _actions();
+    widget.state.addChange(
+      WriteScene(
+        widget.sceneId,
+        widget.sceneId == null
+            ? sceneBody(
+                name: n,
+                groupId: widget.groupId,
+                groupType: g['type'] as String,
+                actions: actions,
+              )
+            : {
+                'metadata': {'name': n},
+                'actions': sceneActions(actions),
+              },
+        name: n,
+        summary: widget.sceneId == null
+            ? 'New scene “$n” in ${h.nameOf(widget.groupId)}'
+            : 'Scene “$n” in ${h.nameOf(widget.groupId)}',
+      ),
+    );
+    widget.onClose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final writes = widget.state.bridge.writesEnabled;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
+          decoration: const BoxDecoration(
+            color: C.panel,
+            border: Border(bottom: BorderSide(color: C.border)),
+          ),
+          child: Row(
+            children: [
+              TextButton(
+                onPressed: widget.onClose,
+                child: Text('← ${h.nameOf(widget.groupId)}'),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 280,
+                child: TextField(
+                  key: const ValueKey('scene-name'),
+                  controller: name,
+                  decoration: const InputDecoration(hintText: 'Scene name'),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Text(
+                widget.sceneId == null ? 'New · not saved' : 'Editing',
+                style: const TextStyle(color: C.secondary),
+              ),
+              const Spacer(),
+              Tooltip(
+                message: writes
+                    ? 'Show this scene on the real lights now'
+                    : 'Needs “Allow changes”',
+                child: OutlinedButton(
+                  onPressed: writes ? _tryOn : null,
+                  child: const Text('Try on lights'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton(
+                onPressed: widget.onClose,
+                child: const Text('Cancel'),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(onPressed: _save, child: const Text('Save scene')),
+            ],
+          ),
+        ),
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(28, 18, 20, 18),
+                  children: [
+                    _paletteBar(),
+                    const SizedBox(height: 14),
+                    Panel(
+                      child: Column(
+                        children: [_head(), for (final id in ids) _row(id)],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Select lights to change them together · each light only gets what it can show · nothing lights up until “Try on lights”',
+                      style: TextStyle(fontSize: 12, color: C.secondary),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                width: 340,
+                margin: const EdgeInsets.fromLTRB(0, 18, 28, 18),
+                child: SidePanel(child: _picker()),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _paletteBar() => Panel(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+    child: Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        const SectionLabel('Palette'),
+        for (var i = 0; i < palette.length; i++)
+          Tooltip(
+            message: 'Remove from palette',
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () => setState(() => palette.removeAt(i)),
+              child: CircleAvatar(
+                radius: 15,
+                backgroundColor: swatchOfXy(palette[i]),
+              ),
+            ),
+          ),
+        const SizedBox(width: 12),
+        OutlinedButton(
+          onPressed: palette.isEmpty ? null : () => _spread(ids),
+          child: const Text('Spread over all'),
+        ),
+        OutlinedButton(
+          onPressed: palette.isEmpty || selected.isEmpty
+              ? null
+              : () => _spread(ids.where(selected.contains)),
+          child: Text('Spread over ${selected.length} selected'),
+        ),
+      ],
+    ),
+  );
+
+  Widget _head() => SizedBox(
+    height: 40,
+    child: Row(
+      children: [
+        SizedBox(
+          width: 48,
+          child: Checkbox(
+            value: selected.length == ids.length && ids.isNotEmpty,
+            onChanged: (v) => setState(
+              () => v == true ? selected.addAll(ids) : selected.clear(),
+            ),
+          ),
+        ),
+        const Expanded(child: HeadCell('Light')),
+        const SizedBox(width: 130, child: HeadCell('Kind')),
+        const SizedBox(width: 60, child: HeadCell('On')),
+        const SizedBox(width: 220, child: HeadCell('Brightness')),
+        const SizedBox(width: 150, child: HeadCell('Colour')),
+      ],
+    ),
+  );
+
+  Widget _row(String id) {
+    final s = settings[id]!, c = caps[id]!;
+    final sel = selected.contains(id);
+    Widget box(Color col, double w) => Container(
+      width: w,
+      height: 24,
+      margin: const EdgeInsets.only(right: 4),
+      decoration: BoxDecoration(
+        color: col,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: C.control),
+      ),
+    );
+    return Container(
+      decoration: BoxDecoration(
+        color: sel ? C.selected : null,
+        border: const Border(top: BorderSide(color: C.rowBorder)),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 48,
+            child: Checkbox(
+              key: ValueKey('scene-check-$id'),
+              value: sel,
+              onChanged: (v) => setState(
+                () => v == true ? selected.add(id) : selected.remove(id),
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              h.nameOf(id),
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w500),
+            ),
+          ),
+          SizedBox(
+            width: 130,
+            child: Text(kindOf(c), style: const TextStyle(color: C.secondary)),
+          ),
+          SizedBox(
+            width: 60,
+            child: Switch(
+              value: s.on,
+              onChanged: (v) =>
+                  setState(() => settings[id] = s.copyWith(on: v)),
+            ),
+          ),
+          SizedBox(
+            width: 220,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Slider(
+                    value: s.brightness.clamp(1, 100),
+                    min: 1,
+                    max: 100,
+                    onChanged: s.on
+                        ? (v) => setState(
+                            () => settings[id] = s.copyWith(brightness: v),
+                          )
+                        : null,
+                  ),
+                ),
+                SizedBox(width: 44, child: Text('${s.brightness.round()} %')),
+              ],
+            ),
+          ),
+          SizedBox(
+            width: 150,
+            child: Row(
+              children: [
+                if (s.on && s.gradient != null && c.gradientPoints > 0)
+                  for (final p in s.gradient!.take(5)) box(swatchOfXy(p), 22)
+                else
+                  box(swatchOf(s), 44),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _picker() {
+    if (selected.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(20),
+        child: Text(
+          'Select lights in the table to set their colour, warmth or brightness, or use the palette.',
+          style: TextStyle(color: C.secondary, height: 1.5),
+        ),
+      );
+    }
+    final common = LightCaps.common(selected.map((id) => caps[id]!));
+    if (tab == 'colour' && !common.color) tab = 'white';
+    final whiteOnly = selected.where((id) => !caps[id]!.color).length;
+    final range = common.whiteRange;
+    final kMin = range == null ? 2000.0 : (1e6 / range.max).roundToDouble();
+    final kMax = range == null ? 6500.0 : (1e6 / range.min).roundToDouble();
+    final k = (pickMirek == null ? 2700.0 : 1e6 / pickMirek!).clamp(kMin, kMax);
+    return ListView(
+      padding: const EdgeInsets.all(18),
+      children: [
+        Text(
+          '${selected.length} light${selected.length == 1 ? '' : 's'} selected',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const SizedBox(height: 12),
+        if (common.color || common.white)
+          SegmentedButton<String>(
+            segments: [
+              ButtonSegment(
+                value: 'colour',
+                label: const Text('Colour'),
+                enabled: common.color,
+              ),
+              ButtonSegment(
+                value: 'white',
+                label: const Text('White'),
+                enabled: common.white,
+              ),
+            ],
+            selected: {tab},
+            onSelectionChanged: (v) => setState(() => tab = v.first),
+          ),
+        if (!common.color)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              common.white
+                  ? '$whiteOnly of the selected lights are white only, so only warmth can be set.'
+                  : 'Some selected lights have brightness only.',
+              style: const TextStyle(fontSize: 12, color: C.secondary),
+            ),
+          ),
+        const SizedBox(height: 14),
+        if (tab == 'colour' && common.color) ...[
+          Center(
+            child: ColorWheel(
+              key: const ValueKey('colour-wheel'),
+              onChanged: (xy) => setState(() => pickXy = xy),
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: pickXy == null
+                  ? null
+                  : () => setState(() => palette.add(pickXy!)),
+              child: const Text('+ Add to palette'),
+            ),
+          ),
+        ] else if (common.white) ...[
+          SectionLabel('Warmth · ${k.round()} K'),
+          Slider(
+            key: const ValueKey('kelvin'),
+            value: k,
+            min: kMin,
+            max: kMax,
+            onChanged: (v) => setState(() => pickMirek = (1e6 / v).round()),
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                '${kMin.round()} K warm',
+                style: const TextStyle(fontSize: 12, color: C.secondary),
+              ),
+              Text(
+                '${kMax.round()} K cool',
+                style: const TextStyle(fontSize: 12, color: C.secondary),
+              ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 12),
+        SectionLabel('Brightness · ${pickBri.round()} %'),
+        Slider(
+          value: pickBri,
+          min: 1,
+          max: 100,
+          onChanged: (v) => setState(() => pickBri = v),
+        ),
+        const SizedBox(height: 8),
+        FilledButton(
+          onPressed: _apply,
+          child: Text(
+            'Apply to ${selected.length} light${selected.length == 1 ? '' : 's'}',
+          ),
+        ),
+      ],
+    );
+  }
+}

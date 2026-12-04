@@ -7,6 +7,7 @@ import 'common/writes_badge.dart';
 import 'devices/devices_screen.dart';
 import 'lights/lights_screen.dart';
 import 'motion/motion_screen.dart';
+import 'scenes/scenes_screen.dart';
 import 'switches/switches_screen.dart';
 import 'theme.dart';
 
@@ -62,6 +63,7 @@ class Shell extends StatelessWidget {
       Section.lights => LightsScreen(state: state),
       Section.switches => SwitchesScreen(state: state),
       Section.motion => MotionScreen(state: state),
+      Section.scenes => ScenesScreen(state: state),
       Section.devices => DevicesScreen(state: state),
     };
   }
@@ -84,6 +86,7 @@ class _Header extends StatelessWidget {
         'Motion',
         'Motion areas use your lights as sensors (MotionAware)',
       ),
+      Section.scenes => ('Scenes', '${h.ofType('scene').length} scenes'),
       Section.devices => ('Devices', '${h.devices().length} on this bridge'),
     };
     return Container(
@@ -209,6 +212,7 @@ class _Sidebar extends StatelessWidget {
           item(Section.lights, 'Lights & rooms', count(h.lights().length)),
           item(Section.switches, 'Switches', count(h.switches().length)),
           item(Section.motion, 'Motion', count(h.motionAreas().length)),
+          item(Section.scenes, 'Scenes', count(h.ofType('scene').length)),
           label('HARDWARE'),
           item(
             Section.devices,

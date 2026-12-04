@@ -71,4 +71,20 @@ void main() {
     await t.tap(find.text('Hue white lamp 1'));
     await shot(t, 'devices_details');
   });
+
+  testWidgets('scene editor', (t) async {
+    final s = await pumpApp(t, section: Section.scenes);
+    await t.tap(find.widgetWithText(InkWell, 'Hallway').first);
+    await t.pump();
+    await shot(t, 'scenes_list');
+    await t.tap(find.text('+ New scene'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const ValueKey('scene-name')), 'Evening glow');
+    await t.tap(find.text('Spread over all'));
+    await t.pump();
+    for (final n in ['Hue ambiance lamp 1', 'Hue ambiance lamp 2']) {
+      await t.tap(find.byKey(ValueKey('scene-check-${s.home.lights().firstWhere((l) => l.name == n).lightId}')));
+    }
+    await shot(t, 'scene_editor_white');
+  });
 }
