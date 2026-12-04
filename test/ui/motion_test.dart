@@ -69,13 +69,28 @@ void main() {
     final s = await pumpApp(t, section: Section.motion);
     await t.tap(find.text('Change sensor lights…'));
     await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(CheckboxListTile, 'Hue ambiance lamp 1'));
+    await t.pump(); // swap: untick one, then the fifth becomes tickable
     await t.tap(find.widgetWithText(CheckboxListTile, 'Hue ambiance lamp 2'));
     await t.pump();
-    await t.tap(find.widgetWithText(FilledButton, 'Use 5 lights'));
+    await t.tap(find.widgetWithText(FilledButton, 'Use 4 lights'));
     await t.pumpAndSettle();
     final c = s.changes.pending.single as UpdateResource;
     expect(c.type, 'motion_area_configuration');
-    expect((c.body['participants'] as List).length, 5);
+    expect((c.body['participants'] as List).length, 4);
+  });
+
+  testWidgets('a fifth sensor light cannot be ticked', (t) async {
+    // The bridge refuses more than 4: "Invalid rfsensing area configuration participants".
+    await pumpApp(t, section: Section.motion);
+    await t.tap(find.text('Change sensor lights…'));
+    await t.pumpAndSettle();
+    final fifth = t.widget<CheckboxListTile>(
+      find.widgetWithText(CheckboxListTile, 'Hue ambiance lamp 2'),
+    );
+    expect(fifth.value, isFalse);
+    expect(fifth.onChanged, isNull);
+    expect(find.textContaining('at most 4'), findsWidgets);
   });
 
   testWidgets('blink sensor lights needs Allow changes', (t) async {

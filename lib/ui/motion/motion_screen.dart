@@ -559,8 +559,7 @@ class _MotionScreenState extends State<MotionScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Pick lights spread around the area. They must stay powered (not switched off at a wall switch) to sense motion. '
-                  'Whether the bridge accepts this change has not been tested yet; if it refuses, nothing changes.',
+                  'Pick 3 or 4 lights spread around the area. They must stay powered (not switched off at a wall switch) to sense motion.',
                   style: TextStyle(
                     fontSize: 12,
                     color: C.secondary,
@@ -571,9 +570,9 @@ class _MotionScreenState extends State<MotionScreen> {
                 Text(
                   picked.length < 3
                       ? '${picked.length} picked: Philips needs at least 3 lights per motion area.'
-                      : picked.length > 4
-                      ? '${picked.length} picked: Philips recommends 3–4 lights, spaced 1–7 m apart.'
-                      : '${picked.length} picked: good (3–4 recommended, spaced 1–7 m apart).',
+                      : picked.length == 4
+                      ? '4 picked: a motion area can use at most 4. Untick one to pick another.'
+                      : '3 picked: good. You can add 1 more (at most 4, spaced 1–7 m apart).',
                   style: TextStyle(
                     fontSize: 12,
                     color: picked.length < 3 ? C.issue : C.secondary,
@@ -592,11 +591,15 @@ class _MotionScreenState extends State<MotionScreen> {
                           subtitle: Text(
                             l.roomId == null ? '—' : h.nameOf(l.roomId!),
                           ),
-                          onChanged: (v) => set(
-                            () => v == true
-                                ? picked.add(l.deviceId)
-                                : picked.remove(l.deviceId),
-                          ),
+                          // The bridge refuses more than 4 sensor lights per area.
+                          onChanged:
+                              !picked.contains(l.deviceId) && picked.length >= 4
+                              ? null
+                              : (v) => set(
+                                  () => v == true
+                                      ? picked.add(l.deviceId)
+                                      : picked.remove(l.deviceId),
+                                ),
                         ),
                     ],
                   ),
