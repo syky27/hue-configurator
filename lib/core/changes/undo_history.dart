@@ -242,6 +242,10 @@ class UndoLog {
         'palette',
         'speed',
         'auto_dynamic',
+        // schedules (behavior_instance)
+        'script_id',
+        'enabled',
+        'configuration',
       ];
       final body = {
         for (final k in writable)

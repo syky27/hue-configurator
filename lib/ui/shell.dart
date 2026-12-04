@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/schedules/schedules.dart';
 import 'app_state.dart';
 import 'common/pending_bar.dart';
 import 'common/undo_panel.dart';
@@ -225,7 +226,7 @@ class _Sidebar extends StatelessWidget {
           item(Section.switches, 'Switches', count(h.switches().length)),
           item(Section.motion, 'Motion', count(h.motionAreas().length)),
           item(Section.scenes, 'Scenes', count(h.ofType('scene').length)),
-          item(Section.schedules, 'Schedules', const SizedBox.shrink()),
+          item(Section.schedules, 'Schedules', count(schedulesOf(h).length)),
           label('HARDWARE'),
           item(
             Section.devices,

@@ -202,6 +202,38 @@ class DeleteScene extends Change {
   List<Op> ops(Home h) => [Op('DELETE', 'scene', sceneId, const {})];
 }
 
+/// Creates (`id` null) or rewrites a schedule (`behavior_instance`).
+/// `body` is the full POST body; a PUT sends all of it but `type` and `script_id`.
+class WriteSchedule extends Change {
+  WriteSchedule(this.id, this.body, {required this.name});
+  final String? id;
+  final Map<String, dynamic> body;
+  final String name;
+  @override
+  String get summary =>
+      id == null ? 'New schedule “$name”' : 'Schedule “$name”';
+  @override
+  List<Op> ops(Home h) => [
+    id == null
+        ? Op('POST', 'behavior_instance', null, body)
+        : Op('PUT', 'behavior_instance', id, {
+            for (final e in body.entries)
+              if (e.key != 'type' && e.key != 'script_id') e.key: e.value,
+          }),
+  ];
+}
+
+/// Deletes a schedule. Undo recreates it (with a new id).
+class DeleteSchedule extends Change {
+  DeleteSchedule(this.id, {required this.name});
+  final String id;
+  final String name;
+  @override
+  String get summary => 'Delete schedule “$name”';
+  @override
+  List<Op> ops(Home h) => [Op('DELETE', 'behavior_instance', id, const {})];
+}
+
 class ApplyResult {
   ApplyResult({
     this.written = const [],
