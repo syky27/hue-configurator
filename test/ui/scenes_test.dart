@@ -4,6 +4,7 @@ import 'package:hue_setup/core/changes/change_set.dart';
 import 'package:hue_setup/ui/app_state.dart';
 
 import '../support/app.dart';
+import '../support/fixture.dart';
 
 void main() {
   Future<void> openGroup(WidgetTester t, String name) async {
@@ -270,5 +271,213 @@ void main() {
       (scene.body['actions'] as List).map((a) => a['target']['rid']),
       contains(k1),
     );
+  });
+
+  Map<String, dynamic> actionOf(WriteScene c, String rid) =>
+      (c.body['actions'] as List).firstWhere(
+            (x) => x['target']['rid'] == rid,
+          )['action']
+          as Map<String, dynamic>;
+
+  testWidgets('moving colours save the palette, speed and auto_dynamic', (
+    t,
+  ) async {
+    final s = await pumpApp(t, section: Section.scenes);
+    await openGroup(t, 'Hallway');
+    await t.tap(find.text('+ New scene'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Moves on'), findsNothing);
+    await t.tap(find.byKey(const ValueKey('colours-move')));
+    await t.pump();
+    // one colour lamp; the four ambiance lamps stay still
+    expect(find.textContaining('Moves on 1 of 5 lights'), findsOneWidget);
+    expect(find.textContaining('stays still'), findsNWidgets(4));
+    await t.enterText(find.byKey(const ValueKey('scene-name')), 'Drift');
+    await t.tap(find.text('Save scene'));
+    await t.pumpAndSettle();
+    final c = s.changes.pending.single as WriteScene;
+    expect(c.body['auto_dynamic'], isTrue);
+    expect(c.body['speed'], 0.5);
+    expect((c.body['palette']['color'] as List).length, 4);
+  });
+
+  testWidgets('a scene without moving colours saves auto_dynamic false', (
+    t,
+  ) async {
+    final s = await pumpApp(t, section: Section.scenes);
+    await openGroup(t, 'Hallway');
+    await t.tap(find.text('+ New scene'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const ValueKey('scene-name')), 'Still');
+    await t.tap(find.text('Save scene'));
+    await t.pumpAndSettle();
+    final c = s.changes.pending.single as WriteScene;
+    expect(c.body['auto_dynamic'], isFalse);
+    expect(c.body.containsKey('palette'), isFalse);
+  });
+
+  testWidgets(
+    'an existing moving gradient scene reads back and saves the same',
+    (t) async {
+      final rs = loadFixture();
+      final balcony = findNamed(rs, 'room', 'Balcony')['id'];
+      final strip = rs.firstWhere(
+        (r) =>
+            r['type'] == 'light' &&
+            r['gradient']?['mode'] == 'random_pixelated',
+      )['id'];
+      Map<String, dynamic> xy(double x, double y) => {
+        'color': {
+          'xy': {'x': x, 'y': y},
+        },
+      };
+      for (final sc in rs.where(
+        (r) => r['type'] == 'scene' && r['group']['rid'] == balcony,
+      )) {
+        sc['auto_dynamic'] = true;
+        sc['speed'] = 0.8;
+        sc['palette'] = {
+          'color': [
+            {
+              ...xy(0.6, 0.3),
+              'dimming': {'brightness': 50.0},
+            },
+            {
+              ...xy(0.2, 0.1),
+              'dimming': {'brightness': 50.0},
+            },
+          ],
+          'dimming': [],
+          'color_temperature': [],
+          'effects': [],
+        };
+        for (final a in sc['actions'] as List) {
+          if (a['target']['rid'] == strip) {
+            a['action'] = {
+              'on': {'on': true},
+              'dimming': {'brightness': 60.0},
+              'gradient': {
+                'points': [xy(0.6, 0.3), xy(0.2, 0.1), xy(0.3, 0.6)],
+                'mode': 'interpolated_palette_mirrored',
+              },
+            };
+          }
+        }
+      }
+      final s = await pumpApp(t, section: Section.scenes, resources: rs);
+      await openGroup(t, 'Balcony');
+      await t.tap(find.widgetWithText(OutlinedButton, 'Edit').first);
+      await t.pumpAndSettle();
+      expect(find.textContaining('Tick a gradient light'), findsOneWidget);
+      await t.tap(find.byKey(ValueKey('scene-check-$strip')));
+      await t.pump();
+      expect(
+        t.widget<Switch>(find.byKey(const ValueKey('colours-move'))).value,
+        isTrue,
+      );
+      expect(find.text('Dynamic'), findsOneWidget);
+      expect(find.byKey(const ValueKey('grad-point-2')), findsOneWidget);
+      expect(find.byKey(const ValueKey('grad-point-3')), findsNothing);
+      final seg = t.widget<SegmentedButton<String>>(
+        find.byKey(const ValueKey('gradient-mode')),
+      );
+      expect(seg.selected, {'interpolated_palette_mirrored'});
+      await t.tap(find.text('Save scene'));
+      await t.pumpAndSettle();
+      final c = s.changes.pending.single as WriteScene;
+      expect(c.body['speed'], 0.8);
+      expect((c.body['palette']['color'] as List).length, 2);
+      final g = actionOf(c, strip)['gradient'];
+      expect(g['mode'], 'interpolated_palette_mirrored');
+      expect((g['points'] as List).map((p) => p['color']['xy']['x']), [
+        0.6,
+        0.2,
+        0.3,
+      ]);
+    },
+  );
+
+  testWidgets('the gradient card fills, reverses, reorders and picks a mode', (
+    t,
+  ) async {
+    final s = await pumpApp(t, section: Section.scenes);
+    await openGroup(t, 'Balcony');
+    await t.tap(find.text('+ New scene'));
+    await t.pumpAndSettle();
+    final strip = lightId(s, 'Balcony Strip');
+    await t.tap(find.byKey(ValueKey('scene-check-$strip')));
+    await t.pump();
+    expect(find.textContaining('up to 5 colour points'), findsOneWidget);
+    final seg = t.widget<SegmentedButton<String>>(
+      find.byKey(const ValueKey('gradient-mode')),
+    );
+    expect(seg.segments.map((x) => x.value), [
+      'interpolated_palette',
+      'interpolated_palette_mirrored',
+      'random_pixelated',
+      'segmented_palette',
+    ]);
+    await t.tap(find.text('Fill from palette'));
+    await t.pump();
+    expect(find.byKey(const ValueKey('grad-point-3')), findsOneWidget);
+    await t.tap(find.text('Scattered'));
+    await t.pump();
+    await t.enterText(find.byKey(const ValueKey('scene-name')), 'Strip');
+    await t.tap(find.text('Save scene'));
+    await t.pumpAndSettle();
+    var g = actionOf(s.changes.pending.single as WriteScene, strip)['gradient'];
+    expect(g['mode'], 'random_pixelated');
+    final filled = [for (final p in g['points'] as List) p['color']['xy']];
+    expect(filled.length, 4);
+
+    // reopen a fresh editor: reverse, then drag the first point to the end
+    s.changes.discard();
+    await t.pump();
+    await t.tap(find.text('+ New scene'));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(ValueKey('scene-check-$strip')));
+    await t.pump();
+    await t.tap(find.text('Fill from palette'));
+    await t.pump();
+    await t.tap(find.text('Reverse'));
+    await t.pump();
+    await t.drag(
+      find.byKey(const ValueKey('grad-point-0')),
+      const Offset(2000, 0),
+    );
+    await t.pump();
+    await t.enterText(find.byKey(const ValueKey('scene-name')), 'Strip 2');
+    await t.tap(find.text('Save scene'));
+    await t.pumpAndSettle();
+    g = actionOf(s.changes.pending.single as WriteScene, strip)['gradient'];
+    final got = [for (final p in g['points'] as List) p['color']['xy']];
+    // reversed: 3 2 1 0; first dragged to the end: 2 1 0 3
+    expect(got, [filled[2], filled[1], filled[0], filled[3]]);
+  });
+
+  testWidgets('a typed hex colour changes the selected gradient point', (
+    t,
+  ) async {
+    final s = await pumpApp(t, section: Section.scenes);
+    await openGroup(t, 'Balcony');
+    await t.tap(find.text('+ New scene'));
+    await t.pumpAndSettle();
+    await t.tap(
+      find.byKey(ValueKey('scene-check-${lightId(s, 'Balcony Strip')}')),
+    );
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('grad-point-1')));
+    await t.pump();
+    expect(find.text('Point 2'), findsOneWidget);
+    await t.enterText(find.byKey(const ValueKey('grad-hex')), '#FF0000');
+    await t.pump();
+    await t.enterText(find.byKey(const ValueKey('scene-name')), 'Red point');
+    await t.tap(find.text('Save scene'));
+    await t.pumpAndSettle();
+    final g = actionOf(
+      s.changes.pending.single as WriteScene,
+      lightId(s, 'Balcony Strip'),
+    )['gradient'];
+    expect(g['points'][1]['color']['xy']['x'], closeTo(0.64, 0.01));
   });
 }

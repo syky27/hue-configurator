@@ -169,4 +169,131 @@ void main() {
       expect((w.color, w.whiteRange), (false, null));
     },
   );
+
+  test('gradient modes come from the light resource', () {
+    expect(strip.gradientModes, contains('random_pixelated'));
+    expect(spot.gradientModes, isEmpty);
+  });
+
+  test(
+    'a gradient action carries its mode only when the light supports it',
+    () {
+      final g = [pink, (x: 0.17, y: 0.7)];
+      expect(
+        actionFor(
+          strip,
+          LightSetting(
+            on: true,
+            brightness: 50,
+            gradient: g,
+            gradientMode: 'random_pixelated',
+          ),
+        )['gradient'],
+        {
+          'points': [
+            {
+              'color': {
+                'xy': {'x': 0.45, 'y': 0.25},
+              },
+            },
+            {
+              'color': {
+                'xy': {'x': 0.17, 'y': 0.7},
+              },
+            },
+          ],
+          'mode': 'random_pixelated',
+        },
+      );
+      expect(
+        actionFor(
+          strip,
+          LightSetting(
+            on: true,
+            brightness: 50,
+            gradient: g,
+            gradientMode: 'x',
+          ),
+        )['gradient'].containsKey('mode'),
+        isFalse,
+      );
+    },
+  );
+
+  test('gradient points and mode read back from a scene action', () {
+    final s = settingsFromScene({
+      'actions': [
+        {
+          'target': {'rid': 'l1', 'rtype': 'light'},
+          'action': {
+            'on': {'on': true},
+            'gradient': {
+              'points': [
+                {
+                  'color': {
+                    'xy': {'x': 0.45, 'y': 0.25},
+                  },
+                },
+              ],
+              'mode': 'interpolated_palette_mirrored',
+            },
+          },
+        },
+      ],
+    })['l1']!;
+    expect(s.gradient, [pink]);
+    expect(s.gradientMode, 'interpolated_palette_mirrored');
+  });
+
+  test('moving colours write palette, speed and auto_dynamic', () {
+    final b = dynamicBody(
+      on: true,
+      palette: [pink],
+      speed: 0.3,
+      brightness: 80,
+    );
+    expect(b, {
+      'palette': {
+        'color': [
+          {
+            'color': {
+              'xy': {'x': 0.45, 'y': 0.25},
+            },
+            'dimming': {'brightness': 80.0},
+          },
+        ],
+        'dimming': [],
+        'color_temperature': [],
+        'effects': [],
+      },
+      'speed': 0.3,
+      'auto_dynamic': true,
+    });
+  });
+
+  test('still colours write only auto_dynamic false, keeping the palette', () {
+    expect(
+      dynamicBody(on: false, palette: [pink], speed: 0.3, brightness: 80),
+      {'auto_dynamic': false},
+    );
+    expect(
+      dynamicBody(on: true, palette: const [], speed: 0.3, brightness: 80),
+      {'auto_dynamic': false},
+    );
+  });
+
+  test('moving colours read back from a scene', () {
+    final nightlight = h
+        .ofType('scene')
+        .firstWhere((s) => s['metadata']['name'] == 'Nightlight');
+    final d = dynamicFromScene(nightlight);
+    expect(d.on, isFalse);
+    expect(d.speed, closeTo(0.603, 0.001));
+    expect(d.palette.single.x, closeTo(0.561, 0.001));
+    final round = dynamicFromScene(
+      dynamicBody(on: true, palette: [pink], speed: 0.9, brightness: 50),
+    );
+    expect((round.on, round.speed), (true, 0.9));
+    expect(round.palette, [pink]);
+  });
 }

@@ -8,6 +8,7 @@ import '../common/light_picker.dart';
 import '../common/widgets.dart';
 import '../theme.dart';
 import 'color_picker.dart';
+import 'gradient_editor.dart';
 
 /// Light ids of a room, zone or the whole home.
 List<String> lightsOfGroup(Home h, String groupId) {
@@ -109,6 +110,8 @@ class _SceneEditorState extends State<SceneEditor> {
       rgbToXy(c.r, c.g, c.b),
   ];
   String tab = 'colour';
+  bool moving = false;
+  double speed = 0.5;
   Color? pickColor;
   final hex = TextEditingController();
   String? hexError;
@@ -148,7 +151,19 @@ class _SceneEditorState extends State<SceneEditor> {
     name = TextEditingController(
       text: scene?['metadata']?['name'] as String? ?? '',
     );
+    if (scene != null) {
+      final d = dynamicFromScene(scene!);
+      moving = d.on;
+      speed = d.speed;
+      if (d.palette.isNotEmpty) palette = d.palette;
+    }
   }
+
+  /// Lights whose colour moves with the palette; the others stay still.
+  List<String> get _movers => [
+    for (final id in ids)
+      if (caps[id]!.color && settings[id]!.on) id,
+  ];
 
   void _spread(Iterable<String> target) {
     final out = spreadPalette(
@@ -218,19 +233,35 @@ class _SceneEditorState extends State<SceneEditor> {
     }
     final g = h.byId(widget.groupId)!;
     final actions = _actions();
+    final movers = _movers;
+    final dyn = dynamicBody(
+      on: moving,
+      palette: palette,
+      speed: speed,
+      brightness: movers.isEmpty
+          ? 100
+          : movers
+                    .map((id) => settings[id]!.brightness)
+                    .reduce((a, b) => a + b) /
+                movers.length,
+    );
     widget.state.addChange(
       WriteScene(
         widget.sceneId,
         widget.sceneId == null
-            ? sceneBody(
-                name: n,
-                groupId: widget.groupId,
-                groupType: g['type'] as String,
-                actions: actions,
-              )
+            ? {
+                ...sceneBody(
+                  name: n,
+                  groupId: widget.groupId,
+                  groupType: g['type'] as String,
+                  actions: actions,
+                ),
+                ...dyn,
+              }
             : {
                 'metadata': {'name': n},
                 'actions': sceneActions(actions),
+                ...dyn,
               },
         name: n,
         summary: widget.sceneId == null
@@ -280,6 +311,7 @@ class _SceneEditorState extends State<SceneEditor> {
                 widget.sceneId == null ? 'New · not saved' : 'Editing',
                 style: const TextStyle(color: C.secondary),
               ),
+              if (moving) ...[const SizedBox(width: 8), const Pill('Dynamic')],
               const SizedBox(width: 12),
               Expanded(
                 child: Wrap(
@@ -338,6 +370,7 @@ class _SceneEditorState extends State<SceneEditor> {
                   children: [
                     _paletteBar(),
                     const SizedBox(height: 14),
+                    ..._gradientCards(),
                     Panel(
                       child: Column(
                         children: [_head(), for (final id in ids) _row(id)],
@@ -365,42 +398,145 @@ class _SceneEditorState extends State<SceneEditor> {
 
   Widget _paletteBar() => Panel(
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-    child: Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      crossAxisAlignment: WrapCrossAlignment.center,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [_paletteRow(), const Divider(height: 20), _movingRow()],
+    ),
+  );
+
+  Widget _movingRow() {
+    final movers = _movers.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SectionLabel('Palette'),
-        for (var i = 0; i < palette.length; i++)
-          Tooltip(
-            message: 'Remove from palette',
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: () => setState(() => palette.removeAt(i)),
-              child: CircleAvatar(
-                radius: 15,
-                backgroundColor: swatchOfXy(palette[i]),
+        Row(
+          children: [
+            Switch(
+              key: const ValueKey('colours-move'),
+              value: moving,
+              onChanged: palette.isEmpty && !moving
+                  ? null
+                  : (v) => setState(() => moving = v),
+            ),
+            const SizedBox(width: 10),
+            const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Colours move',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+                Text(
+                  'Each light drifts slowly through the palette',
+                  style: TextStyle(fontSize: 12, color: C.secondary),
+                ),
+              ],
+            ),
+            const SizedBox(width: 20),
+            const Text('Slow', style: TextStyle(color: C.secondary)),
+            Expanded(
+              child: Slider(
+                key: const ValueKey('speed'),
+                value: speed,
+                onChanged: moving ? (v) => setState(() => speed = v) : null,
+              ),
+            ),
+            const Text('Fast', style: TextStyle(color: C.secondary)),
+          ],
+        ),
+        if (moving)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              '${movers == ids.length ? 'Moves on all ${ids.length} lights.' : 'Moves on $movers of ${ids.length} lights. Lights that can’t change colour, and lights that are off, stay still.'} '
+              '“Try on” shows still colours; they move once the scene is saved and switched on.',
+              style: const TextStyle(fontSize: 12, color: C.secondary),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// A gradient card for each ticked gradient light; a hint when none is
+  /// ticked, so several strips don't push the table off screen.
+  List<Widget> _gradientCards() {
+    final all = [
+      for (final id in ids)
+        if (caps[id]!.gradientPoints > 0) id,
+    ];
+    final ticked = all.where(selected.contains).toList();
+    const warm = (x: 0.4578, y: 0.4101);
+    return [
+      if (ticked.isEmpty && all.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Text(
+            'Tick a gradient light (${all.map(h.nameOf).join(', ')}) to set its colour points.',
+            style: const TextStyle(fontSize: 12, color: C.secondary),
+          ),
+        ),
+      for (final id in ticked)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Panel(
+            padding: const EdgeInsets.all(16),
+            child: GradientEditor(
+              key: ValueKey('gradient-$id'),
+              name: h.nameOf(id),
+              caps: caps[id]!,
+              points:
+                  settings[id]!.gradient ??
+                  List.filled(2, settings[id]!.xy ?? warm),
+              mode: settings[id]!.gradientMode,
+              palette: palette,
+              onChanged: (p, m) => setState(
+                () => settings[id] = settings[id]!.copyWith(
+                  on: true,
+                  gradient: p,
+                  gradientMode: m,
+                ),
               ),
             ),
           ),
-        const SizedBox(width: 12),
-        OutlinedButton(
-          onPressed: palette.isEmpty ? null : () => _spread(ids),
-          child: const Text('Spread over all'),
         ),
-        OutlinedButton(
-          onPressed: palette.isEmpty || selected.isEmpty
-              ? null
-              : () => _spread(ids.where(selected.contains)),
-          child: Text('Spread over ${selected.length} selected'),
-        ),
-        if (h.byId(widget.groupId)?['type'] != 'bridge_home')
-          OutlinedButton(
-            onPressed: _addLights,
-            child: const Text('+ Add lights…'),
+    ];
+  }
+
+  Widget _paletteRow() => Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      const SectionLabel('Palette'),
+      for (var i = 0; i < palette.length; i++)
+        Tooltip(
+          message: 'Remove from palette',
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: () => setState(() => palette.removeAt(i)),
+            child: CircleAvatar(
+              radius: 15,
+              backgroundColor: swatchOfXy(palette[i]),
+            ),
           ),
-      ],
-    ),
+        ),
+      const SizedBox(width: 12),
+      OutlinedButton(
+        onPressed: palette.isEmpty ? null : () => _spread(ids),
+        child: const Text('Spread over all'),
+      ),
+      OutlinedButton(
+        onPressed: palette.isEmpty || selected.isEmpty
+            ? null
+            : () => _spread(ids.where(selected.contains)),
+        child: Text('Spread over ${selected.length} selected'),
+      ),
+      if (h.byId(widget.groupId)?['type'] != 'bridge_home')
+        OutlinedButton(
+          onPressed: _addLights,
+          child: const Text('+ Add lights…'),
+        ),
+    ],
   );
 
   /// Adds lights to this room or zone (as a pending change) and to the scene.
@@ -527,9 +663,21 @@ class _SceneEditorState extends State<SceneEditor> {
             child: Row(
               children: [
                 if (s.on && s.gradient != null && c.gradientPoints > 0)
-                  for (final p in s.gradient!.take(5)) box(swatchOfXy(p), 22)
+                  Container(
+                    width: 110,
+                    height: 14,
+                    decoration: gradientBar(s.gradient!),
+                  )
                 else
                   box(swatchOf(s), 44),
+                if (moving && !c.color)
+                  const Flexible(
+                    child: Text(
+                      'stays still',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, color: C.secondary),
+                    ),
+                  ),
               ],
             ),
           ),

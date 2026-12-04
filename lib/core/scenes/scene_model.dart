@@ -9,6 +9,7 @@ class LightCaps {
     required this.whiteRange,
     required this.minDim,
     required this.gradientPoints,
+    this.gradientModes = const [],
   });
 
   final bool color;
@@ -17,6 +18,9 @@ class LightCaps {
   final ({int min, int max})? whiteRange;
   final double minDim;
   final int gradientPoints;
+
+  /// Gradient modes the light reports, e.g. interpolated_palette.
+  final List<String> gradientModes;
 
   bool get white => whiteRange != null;
 
@@ -31,6 +35,9 @@ class LightCaps {
       gradientPoints: light['color'] != null
           ? (light['gradient']?['points_capable'] as int? ?? 0)
           : 0,
+      gradientModes: [
+        ...?(light['gradient']?['mode_values'] as List?)?.cast<String>(),
+      ],
     );
   }
 
@@ -62,12 +69,14 @@ class LightSetting {
     this.xy,
     this.mirek,
     this.gradient,
+    this.gradientMode,
   });
   final bool on;
   final double brightness;
   final XY? xy;
   final int? mirek;
   final List<XY>? gradient;
+  final String? gradientMode;
 
   LightSetting copyWith({
     bool? on,
@@ -75,6 +84,7 @@ class LightSetting {
     XY? xy,
     int? mirek,
     List<XY>? gradient,
+    String? gradientMode,
     bool white = false,
   }) => LightSetting(
     on: on ?? this.on,
@@ -82,6 +92,9 @@ class LightSetting {
     xy: white ? null : xy ?? this.xy,
     mirek: mirek ?? (xy != null || gradient != null ? null : this.mirek),
     gradient: white || xy != null ? null : gradient ?? this.gradient,
+    gradientMode: white || xy != null
+        ? null
+        : gradientMode ?? this.gradientMode,
   );
 }
 
@@ -97,6 +110,9 @@ int xyToMirek(double x, double y) {
 /// The scene action for one light: only what the light supports, clamped to
 /// its reported ranges. A colour for a white-only light becomes its nearest
 /// warmth; a brightness-only light gets just on and brightness.
+///
+/// The `gradient: {points: [{color: {xy}}], mode}` part follows the CLIP v2
+/// docs; no fixture scene has one, so it is untested on a real bridge.
 Map<String, dynamic> actionFor(LightCaps caps, LightSetting s) {
   if (!s.on) {
     return {
@@ -120,6 +136,7 @@ Map<String, dynamic> actionFor(LightCaps caps, LightSetting s) {
             'color': {'xy': xyJson(p)},
           },
       ],
+      if (caps.gradientModes.contains(s.gradientMode)) 'mode': s.gradientMode,
     };
   } else if (xy != null) {
     if (caps.color) {
@@ -194,9 +211,54 @@ Map<String, LightSetting> settingsFromScene(Map<String, dynamic> scene) => {
         gradient: (x['gradient']?['points'] as List?)
             ?.map((p) => _xy(p['color']?['xy'])!)
             .toList(),
+        gradientMode: x['gradient']?['mode'] as String?,
       );
     }(),
 };
+
+/// Moving colours of a scene: its palette colours, speed (0..1) and whether
+/// it starts moving by itself.
+({List<XY> palette, double speed, bool on}) dynamicFromScene(
+  Map<String, dynamic> scene,
+) => (
+  palette: [
+    for (final c in scene['palette']?['color'] as List? ?? const [])
+      ?_xy(c['color']?['xy']),
+  ],
+  speed: ((scene['speed'] ?? 0.5) as num).toDouble(),
+  on: scene['auto_dynamic'] == true,
+);
+
+/// Scene body fields for moving colours. Off writes only `auto_dynamic:
+/// false`, so a palette set in the Hue app stays. The palette shape matches
+/// the fixture's scenes; writing `auto_dynamic: true` is untested on a real
+/// bridge.
+Map<String, dynamic> dynamicBody({
+  required bool on,
+  required List<XY> palette,
+  required double speed,
+  required double brightness,
+}) => !on || palette.isEmpty
+    ? {'auto_dynamic': false}
+    : {
+        'palette': {
+          'color': [
+            // the bridge takes at most 9 palette colours
+            for (final c in palette.take(9))
+              {
+                'color': {
+                  'xy': {'x': c.x, 'y': c.y},
+                },
+                'dimming': {'brightness': brightness},
+              },
+          ],
+          'dimming': [],
+          'color_temperature': [],
+          'effects': [],
+        },
+        'speed': speed.clamp(0, 1).toDouble(),
+        'auto_dynamic': true,
+      };
 
 List<Map<String, dynamic>> sceneActions(
   Map<String, Map<String, dynamic>> actions,
