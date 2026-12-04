@@ -23,7 +23,7 @@ The app wins when a 50-device home can be renamed, sorted into rooms and have it
 - Phone layouts. Flutter can build for phones later; v1 designs only for desktop.
 - Web build. Browsers cannot reach the bridge (self-signed certificate, CORS).
 - Creating MotionAware areas or changing which lights act as sensors (Hue app; it runs a guided setup). Classic Hue motion sensor (battery device) programs: none on Syky's bridge to record, so they stay read-only in v1.
-- Entertainment areas, Sonos, Matter, geofencing, scene editing (colours and brightness), schedules and automations.
+- Entertainment areas, Sonos, Matter, geofencing, schedules and automations. (Scene editing was added on 2026-12-04, see Configure → Scenes.)
 - Remote (cloud) access. Local network only.
 - Adding new lights to the bridge (Zigbee pairing / touchlink). Use the official app for that.
 
@@ -111,6 +111,18 @@ Left: the list of motion areas (Syky's bridge has one, "Hallway MotionAware area
 - **When motion is detected:** a 24-hour band plus a table of time slots: start time, scene on motion (or "Do nothing"), no-motion timeout, action after timeout (e.g. all off). This is a `behavior_instance` of the "Hue Accessories" script with `configuration.source` = the motion area and `configuration.motion.when.timeslots[]`. Editing reuses the switch editor's scene and room pickers.
 - **Copy to another area:** same rules as switch paste (scenes matched by name in the target room, unmatched resolved before confirming).
 - Whether the bridge accepts writes to the area settings is **unverified**. The first live write is tested on this one area with a fresh snapshot and the restore tool ready; if the bridge refuses, the settings become read-only.
+
+### Configure → Scenes (added 2026-12-04, Syky)
+
+Design: canvas artboards "Configure · Scenes" and "Configure · Scene editor".
+
+- **List:** rooms and zones on the left; the group's scenes as cards with a colour strip; Edit, Copy to rooms…, + New scene.
+- **Editor:** name; palette bar with "Spread over all / selected"; a table of the group's lights (on, brightness, colour or white, 5 gradient points for strips); multi-select and a side panel to set the selected lights at once; Save scene adds a pending change.
+- **Capabilities are binding (Syky):** each light reports what it can do (`color` with gamut, `color_temperature.mirek_schema`, `dimming.min_dim_level`, `gradient.points_capable`). A light is never sent a colour it can't show: no `color`/`gradient` to lights without colour, no `color_temperature` to lights without it, values clamped to the reported range. The picker shows only what every selected light supports: colour wheel + Kelvin when all have colour, Kelvin only when any is white-only (range = the overlap), brightness only when any has neither.
+- **Spreading a palette:** colour lights get the palette colours in turn, gradient strips get the palette across their points, white-only lights get the nearest colour temperature, brightness-only lights keep only brightness.
+- **Copy to rooms:** same name, palette re-spread over the target room's lights; asks before replacing a same-named scene.
+- **Try on lights:** sends the edited states to the real lights; only with “Allow changes” and only on click.
+- Writes: new scene = POST `scene`, edit = PUT `scene` `actions`/`metadata`. Undo of a new scene deletes it (confirmed delete).
 
 ### Devices
 
