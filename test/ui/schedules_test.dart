@@ -128,4 +128,16 @@ void main() {
     expect(find.text('Add to pending'), findsNothing);
     expect(find.text('Hue app only'), findsNWidgets(2));
   });
+
+  testWidgets('the wake up editor says when it runs next', (t) async {
+    await open(t);
+    await t.tap(find.byKey(const ValueKey('schedule-sched-wake')));
+    await t.pumpAndSettle();
+    final line = t.widget<Text>(find.byKey(const ValueKey('next-run'))).data!;
+    expect(
+      line.endsWith('(starts fading)') || line.startsWith('Fading in now'),
+      isTrue,
+      reason: line,
+    );
+  });
 }

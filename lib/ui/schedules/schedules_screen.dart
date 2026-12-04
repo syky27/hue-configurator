@@ -320,6 +320,15 @@ class _SchedulesScreenState extends State<SchedulesScreen> {
                 ],
               ),
             ),
+            if (nextText(d, DateTime.now()) case final next?)
+              Padding(
+                padding: const EdgeInsets.only(left: 150, bottom: 8),
+                child: Text(
+                  next,
+                  key: const ValueKey('next-run'),
+                  style: const TextStyle(fontSize: 12, color: C.secondary),
+                ),
+              ),
             _row(
               wake ? 'Fade in over' : 'Fade out over',
               SegmentedButton<int>(

@@ -218,4 +218,58 @@ void main() {
       expect(again.single['configuration'], was['configuration']);
     });
   });
+
+  group('next run', () {
+    // 2026-12-03 is a Thursday
+    DateTime at(int day, int h, int m) => DateTime(2026, 12, day, h, m);
+    const sleep = Schedule(
+      id: null,
+      scriptId: 's',
+      kind: ScheduleKind.goToSleep,
+      name: 'Sleep',
+      hour: 23,
+      minute: 0,
+    );
+
+    test('wake up names the time the fade starts', () {
+      final w = named('Wake up');
+      expect(nextText(w, at(3, 22, 0)), 'Next: tomorrow 06:15 (starts fading)');
+      expect(nextText(w, at(3, 5, 0)), 'Next: today 06:15 (starts fading)');
+    });
+
+    test('wake up skips days it is off', () {
+      expect(
+        nextText(named('Wake up'), at(4, 22, 0)),
+        'Next: Mon 06:15 (starts fading)',
+      );
+    });
+
+    test('wake up during the fade says so', () {
+      expect(
+        nextText(named('Wake up'), at(4, 6, 30)),
+        'Fading in now · fully on at 06:45',
+      );
+    });
+
+    test('a schedule with no days runs once, today or tomorrow', () {
+      expect(nextText(sleep, at(4, 22, 0)), 'Next: today 23:00');
+      expect(nextText(sleep, at(4, 23, 30)), 'Next: tomorrow 23:00');
+    });
+
+    test('off schedules and timers have no next run', () {
+      expect(nextText(sleep.copyWith(enabled: false), at(4, 22, 0)), isNull);
+      expect(
+        nextText(
+          const Schedule(
+            id: null,
+            scriptId: 's',
+            kind: ScheduleKind.timer,
+            name: 'T',
+          ),
+          at(4, 22, 0),
+        ),
+        isNull,
+      );
+    });
+  });
 }

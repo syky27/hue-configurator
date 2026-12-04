@@ -372,3 +372,36 @@ String whatText(Schedule s, Home h) {
     _ => rooms,
   };
 }
+
+/// When a wake up or go to sleep runs next, after `now`, as one line; null
+/// for other kinds and for schedules that are off. Wake up names the time the
+/// fade starts.
+String? nextText(Schedule s, DateTime now) {
+  final wake = s.kind == ScheduleKind.wakeUp;
+  if (!s.enabled || !(wake || s.kind == ScheduleKind.goToSleep)) return null;
+  final lead = Duration(seconds: wake ? s.fadeSeconds : 0);
+  for (var d = 0; d <= 7; d++) {
+    final at = DateTime(now.year, now.month, now.day + d, s.hour, s.minute);
+    if (!at.isAfter(now)) continue;
+    if (s.days.isNotEmpty && !s.days.contains(weekdays[at.weekday - 1])) {
+      continue;
+    }
+    final start = at.subtract(lead);
+    if (!start.isAfter(now)) {
+      return 'Fading in now · fully on at ${timeText(s.hour, s.minute)}';
+    }
+    DateTime day(DateTime x) => DateTime(x.year, x.month, x.day);
+    final ahead = (day(start).difference(day(now)).inHours / 24).round();
+    final when = switch (ahead) {
+      0 => 'today',
+      1 => 'tomorrow',
+      _ => () {
+        final n = weekdays[start.weekday - 1];
+        return '${n[0].toUpperCase()}${n.substring(1, 3)}';
+      }(),
+    };
+    return 'Next: $when ${timeText(start.hour, start.minute)}'
+        '${wake ? ' (starts fading)' : ''}';
+  }
+  return null;
+}
