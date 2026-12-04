@@ -132,4 +132,30 @@ void main() {
     expect(h.motionCandidates().length, 40);
     expect(a.sensorDeviceIds.every(h.motionCandidates().containsKey), isTrue);
   });
+
+  test(
+    'scene users lists the switch and motion programs that recall a scene',
+    () {
+      final hall = h.rooms().firstWhere((r) => r.name == 'Hallway').id;
+      final energize =
+          h
+                  .scenesIn(hall)
+                  .firstWhere((x) => x['metadata']['name'] == 'Energize')['id']
+              as String;
+      expect(h.sceneUsers(energize), contains('Hallway Entrance Switch'));
+      final wake =
+          h
+                  .scenesIn(hall)
+                  .firstWhere(
+                    (x) => x['metadata']['name'] == 'Motion 06 Wake',
+                  )['id']
+              as String;
+      expect(h.sceneUsers(wake), ['Hallway MotionAware area']);
+      final living = h.rooms().firstWhere((r) => r.name == 'Living room').id;
+      expect(
+        h.scenesIn(living).any((x) => h.sceneUsers(x['id'] as String).isEmpty),
+        isTrue,
+      );
+    },
+  );
 }

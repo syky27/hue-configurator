@@ -85,7 +85,7 @@ void main() {
     expect(
       t
           .widget<OutlinedButton>(
-            find.widgetWithText(OutlinedButton, 'Try on lights'),
+            find.widgetWithText(OutlinedButton, 'Try on all 16 lights'),
           )
           .onPressed,
       isNull,
@@ -171,5 +171,73 @@ void main() {
     await t.testTextInput.receiveAction(TextInputAction.done);
     await t.pump();
     expect(find.text('Use #RRGGBB, e.g. #FF8A3D'), findsOneWidget);
+  });
+
+  testWidgets(
+    'a scene used by switches cannot be deleted and says where it is used',
+    (t) async {
+      final s = await pumpApp(t, section: Section.scenes);
+      await openGroup(t, 'Hallway');
+      await t.tap(find.byKey(const ValueKey('delete-Energize')));
+      await t.pumpAndSettle();
+      expect(find.textContaining('Hallway Entrance Switch'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Delete'), findsNothing);
+      await t.tap(find.text('OK'));
+      await t.pumpAndSettle();
+      expect(s.changes.pending, isEmpty);
+    },
+  );
+
+  testWidgets('an unused scene can be deleted after confirming', (t) async {
+    final s = await pumpApp(t, section: Section.scenes);
+    await openGroup(t, 'Living room');
+    final unused = s.home
+        .scenesIn(s.home.rooms().firstWhere((r) => r.name == 'Living room').id)
+        .firstWhere(
+          (x) => s.home.sceneUsers(x['id'] as String).isEmpty,
+        )['metadata']['name'];
+    await t.tap(find.byKey(ValueKey('delete-$unused')));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await t.pumpAndSettle();
+    expect(s.changes.pending.single, isA<DeleteScene>());
+  });
+
+  testWidgets('the editor of an existing scene has a delete button', (t) async {
+    await pumpApp(t, section: Section.scenes);
+    await openGroup(t, 'Kitchen');
+    await t.tap(find.widgetWithText(OutlinedButton, 'Edit').first);
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(OutlinedButton, 'Delete scene'), findsOneWidget);
+  });
+
+  testWidgets('try on lights carries on past a light that fails and names it', (
+    t,
+  ) async {
+    final s = await pumpApp(t, section: Section.scenes);
+    await t.runAsync(() => s.bridge.enableWrites());
+    await openGroup(t, 'Hallway');
+    await t.tap(find.text('+ New scene'));
+    await t.pumpAndSettle();
+    lastFake.failAfter(0);
+    await t.tap(find.widgetWithText(OutlinedButton, 'Try on all 5 lights'));
+    await settleIo(t);
+    expect(lastFake.writes.length, 4); // 5 lights, the first failed
+    expect(find.textContaining('Shown on 4 of 5 lights'), findsOneWidget);
+    expect(find.textContaining('Hue ambiance lamp 4'), findsWidgets);
+  });
+
+  testWidgets('try on lights only touches the ticked lights', (t) async {
+    final s = await pumpApp(t, section: Section.scenes);
+    await t.runAsync(() => s.bridge.enableWrites());
+    await openGroup(t, 'Hallway');
+    await t.tap(find.text('+ New scene'));
+    await t.pumpAndSettle();
+    final lamp = lightId(s, 'Hue color lamp 1');
+    await t.tap(find.byKey(ValueKey('scene-check-$lamp')));
+    await t.pump();
+    await t.tap(find.widgetWithText(OutlinedButton, 'Try on 1 light'));
+    await settleIo(t);
+    expect(lastFake.writes.map((w) => w.id), [lamp]);
   });
 }

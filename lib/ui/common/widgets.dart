@@ -147,3 +147,29 @@ class SidePanel extends StatelessWidget {
     child: child,
   );
 }
+
+/// Sends one write per light, carrying on past lights that fail, then tells
+/// the user in plain words how it went.
+Future<void> writeToLights(
+  BuildContext context,
+  List<(String name, Future<void> Function() write)> lights, {
+  required String verb,
+}) async {
+  final failed = <String>[];
+  for (final (name, write) in lights) {
+    try {
+      await write();
+    } catch (_) {
+      failed.add(name);
+    }
+  }
+  if (!context.mounted) return;
+  final ok = lights.length - failed.length;
+  toast(
+    context,
+    failed.isEmpty
+        ? '$verb on ${lights.length} light${lights.length == 1 ? '' : 's'}.'
+        : '$verb on $ok of ${lights.length} lights. Didn’t answer: ${failed.join(', ')} '
+              '(switched off at the wall, or out of range?).',
+  );
+}

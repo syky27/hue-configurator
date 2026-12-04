@@ -191,6 +191,17 @@ class WriteScene extends Change {
   ];
 }
 
+/// Deletes a scene. Undo recreates it (with a new id).
+class DeleteScene extends Change {
+  DeleteScene(this.sceneId, {required this.name});
+  final String sceneId;
+  final String name;
+  @override
+  String get summary => 'Delete scene “$name”';
+  @override
+  List<Op> ops(Home h) => [Op('DELETE', 'scene', sceneId, const {})];
+}
+
 class ApplyResult {
   ApplyResult({
     this.written = const [],
@@ -321,7 +332,10 @@ class ChangeSet {
         final o = steps[i].$2;
         if (error != null) continue;
         try {
-          if (o.method == 'POST') {
+          if (o.method == 'DELETE') {
+            await b.confirmedDelete(o.type, o.id!);
+            await undo.addDeleted(undoId, o.type, o.id!);
+          } else if (o.method == 'POST') {
             await undo.addCreated(undoId, o.type, await b.post(o.type, o.body));
           } else {
             await b.put(o.type, o.id!, o.body);

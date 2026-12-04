@@ -23,6 +23,9 @@ Future<(AppState, FakeBridge)> fakeApp({
   return (s, fake);
 }
 
+/// The fake bridge behind the last [pumpApp].
+late FakeBridge lastFake;
+
 Future<AppState> pumpApp(
   WidgetTester t, {
   Section section = Section.lights,
@@ -31,9 +34,10 @@ Future<AppState> pumpApp(
   t.view.physicalSize = const Size(1600, 1100);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
-  final (s, _) =
+  final (s, fake) =
       await t.runAsync(() => fakeApp(resources: resources))
           as (AppState, FakeBridge);
+  lastFake = fake;
   s.section = section;
   await t.pumpWidget(
     MaterialApp(

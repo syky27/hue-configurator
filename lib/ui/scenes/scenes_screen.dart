@@ -204,6 +204,12 @@ class _ScenesScreenState extends State<ScenesScreen> {
                       onPressed: () => _copy(sc, g, h),
                       child: const Text('Copy to rooms…'),
                     ),
+                    OutlinedButton(
+                      key: ValueKey('delete-$n'),
+                      style: OutlinedButton.styleFrom(foregroundColor: C.issue),
+                      onPressed: () => confirmDeleteScene(context, s, sc),
+                      child: const Text('Delete'),
+                    ),
                   ],
                 ),
               ],

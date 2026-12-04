@@ -404,4 +404,28 @@ void main() {
       scene['actions'],
     );
   });
+
+  test('deleting a scene removes it and undo recreates it', () async {
+    final living = room('Living room').id;
+    final sc = h
+        .scenesIn(living)
+        .firstWhere((x) => h.sceneUsers(x['id'] as String).isEmpty);
+    final r =
+        await (ChangeSet()
+              ..add(DeleteScene(sc['id'], name: sc['metadata']['name'])))
+            .apply(b, h, undo);
+    expect(r.ok, isTrue);
+    expect(await fake.get('scene', sc['id']), isNull);
+    expect(await undo.undo(r.undoEntryId!, b), isEmpty);
+    final back = (await fake.getAll()).where(
+      (x) =>
+          x['type'] == 'scene' &&
+          x['metadata']?['name'] == sc['metadata']['name'] &&
+          x['group']['rid'] == living,
+    );
+    final kept = (sc['actions'] as List)
+        .where((a) => h.byId(a['target']['rid'] as String) != null)
+        .toList();
+    expect(back.single['actions'], kept);
+  });
 }

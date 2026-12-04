@@ -8,6 +8,14 @@ import 'bridge.dart';
 import 'bridge_config.dart';
 import 'sse.dart';
 
+/// Bridge errors that mean the request failed. "may not have effect" is the
+/// bridge accepting a command for a light it cannot reach right now: a warning.
+List<String> realErrors(Map<String, dynamic> res) => [
+  for (final e in res['errors'] as List? ?? const [])
+    if (!'${e['description']}'.contains('may not have effect'))
+      '${e['description']}',
+];
+
 /// The real bridge on the local network. Never uses the Philips cloud.
 class LocalBridge implements Bridge {
   LocalBridge(this.config) {
@@ -19,12 +27,8 @@ class LocalBridge implements Bridge {
 
   Map<String, dynamic> _check(Map<String, dynamic>? res, String what) {
     if (res == null) throw BridgeError('no answer from bridge for $what');
-    final errors = (res['errors'] as List? ?? const []);
-    if (errors.isNotEmpty) {
-      throw BridgeError(
-        '$what: ${errors.map((e) => e['description']).join('; ')}',
-      );
-    }
+    final errors = realErrors(res);
+    if (errors.isNotEmpty) throw BridgeError('$what: ${errors.join('; ')}');
     return res;
   }
 

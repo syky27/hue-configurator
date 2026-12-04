@@ -516,20 +516,17 @@ class _MotionScreenState extends State<MotionScreen> {
     );
   }
 
-  Future<void> _blink(MotionArea a, Home h) async {
-    final lights = h.lights().where(
+  Future<void> _blink(MotionArea a, Home h) => writeToLights(context, [
+    for (final l in h.lights().where(
       (l) => a.sensorDeviceIds.contains(l.deviceId),
-    );
-    try {
-      for (final l in lights) {
-        await s.bridge.put('light', l.lightId, {
+    ))
+      (
+        l.name,
+        () => s.bridge.put('light', l.lightId, {
           'identify': {'action': 'identify'},
-        });
-      }
-    } catch (e) {
-      if (mounted) toast(context, '$e');
-    }
-  }
+        }),
+      ),
+  ], verb: 'Blinking');
 
   Future<void> _changeSensors(MotionArea a, Home h) async {
     final candidates = h.motionCandidates();

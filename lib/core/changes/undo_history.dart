@@ -16,8 +16,9 @@ class UndoEntry {
     this.summary,
     this.before,
     this.created,
-    this.written,
-  );
+    this.written, [
+    this.deleted = const [],
+  ]);
   final String id;
   final DateTime at;
   final String summary;
@@ -28,6 +29,9 @@ class UndoEntry {
 
   /// Every PUT body the app sent, in order.
   final List<Written> written;
+
+  /// Resources the app deleted (their full JSON is in [before]).
+  final List<Ref> deleted;
 }
 
 class UndoPlan {
@@ -49,7 +53,10 @@ Map<String, dynamic> project(Map source, Map shape) => {
 
 Iterable<String> _rids(Object? v) sync* {
   if (v is Map) {
-    if (v['rid'] is String) yield v['rid'] as String;
+    // built-in Philips scene pictures are not resources on the bridge
+    if (v['rid'] is String && v['rtype'] != 'public_image') {
+      yield v['rid'] as String;
+    }
     for (final x in v.values) {
       yield* _rids(x);
     }
@@ -84,6 +91,9 @@ class UndoLog {
           for (final w in e.written)
             {'type': w.type, 'id': w.id, 'body': w.body},
         ],
+        'deleted': [
+          for (final d in e.deleted) {'type': d.type, 'id': d.id},
+        ],
       }),
     );
   }
@@ -108,6 +118,10 @@ class UndoLog {
             body: (w['body'] as Map).cast<String, dynamic>(),
           ),
       ],
+      [
+        for (final d in (j['deleted'] as List? ?? const []))
+          (type: d['type'] as String, id: d['id'] as String),
+      ],
     );
   }
 
@@ -124,10 +138,25 @@ class UndoLog {
   Future<void> addCreated(String entryId, String type, String id) async {
     final e = await _load(entryId);
     await _save(
-      UndoEntry(e.id, e.at, e.summary, e.before, [
-        ...e.created,
+      UndoEntry(
+        e.id,
+        e.at,
+        e.summary,
+        e.before,
+        [...e.created, (type: type, id: id)],
+        e.written,
+        e.deleted,
+      ),
+    );
+  }
+
+  Future<void> addDeleted(String entryId, String type, String id) async {
+    final e = await _load(entryId);
+    await _save(
+      UndoEntry(e.id, e.at, e.summary, e.before, e.created, e.written, [
+        ...e.deleted,
         (type: type, id: id),
-      ], e.written),
+      ]),
     );
   }
 
@@ -142,7 +171,7 @@ class UndoLog {
       UndoEntry(e.id, e.at, e.summary, e.before, e.created, [
         ...e.written,
         (type: type, id: id, body: jsonCopy(body)),
-      ]),
+      ], e.deleted),
     );
   }
 
@@ -202,6 +231,47 @@ class UndoLog {
         conflicts.add('${label(now)} was changed after this was applied.');
       }
       steps.add(PutStep(type, rid, body, 'Put back ${label(was)}'));
+    }
+    for (final d in e.deleted) {
+      final was = before[d.id];
+      if (was == null || live.containsKey(d.id)) continue;
+      const writable = [
+        'metadata',
+        'group',
+        'actions',
+        'palette',
+        'speed',
+        'auto_dynamic',
+      ];
+      final body = {
+        for (final k in writable)
+          if (was[k] != null) k: jsonCopy(was[k]),
+      };
+      // scenes can keep actions for lights that were removed since; drop those
+      if (body['actions'] is List) {
+        final acts = body['actions'] as List;
+        final gone = [
+          for (final a in acts)
+            if (!live.containsKey(a['target']?['rid'])) a['target']?['rid'],
+        ];
+        if (gone.isNotEmpty) {
+          body['actions'] = [
+            for (final a in acts)
+              if (live.containsKey(a['target']?['rid'])) a,
+          ];
+          warnings.add(
+            '${label(was)}: ${gone.length} light(s) no longer on the bridge were left out.',
+          );
+        }
+      }
+      final missing = _rids(body).where((x) => !live.containsKey(x)).toSet();
+      if (missing.isNotEmpty) {
+        warnings.add(
+          '${label(was)} refers to ${missing.join(', ')}, which is no longer on the bridge; not recreated.',
+        );
+        continue;
+      }
+      steps.add(PostStep(d.type, body, 'Recreate ${label(was)}'));
     }
     for (final c in e.created) {
       final now = live[c.id];

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../bridge/bridge.dart';
 
 class LightRow {
@@ -301,6 +303,18 @@ class Home {
     for (final c in ofType('motion_area_candidate'))
       if (c['owner']?['rid'] case final String dev) dev: c['id'] as String,
   };
+
+  /// Names of the switches and motion areas whose programs recall `sceneId`.
+  List<String> sceneUsers(String sceneId) => [
+    for (final b in ofType('behavior_instance'))
+      if (jsonEncode(b['configuration']).contains(sceneId))
+        nameOf(
+          (b['configuration']?['device']?['rid'] ??
+                  b['configuration']?['source']?['rid'] ??
+                  b['id'])
+              as String,
+        ),
+  ];
 
   List<DeviceRow> devices() => [
     for (final d in ofType('device'))

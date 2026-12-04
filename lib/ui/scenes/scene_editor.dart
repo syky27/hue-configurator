@@ -26,6 +26,52 @@ String kindOf(LightCaps c) => c.gradientPoints > 0
     ? 'White only'
     : 'Brightness only';
 
+/// Asks before deleting a scene; refuses when switches or motion use it.
+/// Returns true when the delete was added to the pending changes.
+Future<bool> confirmDeleteScene(
+  BuildContext context,
+  AppState state,
+  Map<String, dynamic> scene,
+) async {
+  final h = state.preview;
+  final name = scene['metadata']['name'] as String;
+  final users = h.sceneUsers(scene['id'] as String);
+  if (users.isNotEmpty) {
+    await showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('“$name” is in use'),
+        content: SizedBox(
+          width: 440,
+          child: Text(
+            'It is used by: ${users.toSet().join(', ')}.\n\n'
+            'Deleting it would leave those buttons or motion slots doing nothing. '
+            'Change them first, then delete the scene.',
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(c),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+    return false;
+  }
+  final ok = await confirm(
+    context,
+    title: 'Delete scene “$name”?',
+    body:
+        'It is removed from ${h.nameOf(scene['group']['rid'] as String)} when you apply. '
+        'Undo can bring it back as a new scene with the same lights and colours.',
+    action: 'Delete',
+    danger: true,
+  );
+  if (ok) state.addChange(DeleteScene(scene['id'] as String, name: name));
+  return ok;
+}
+
 /// Creates a scene (sceneId null) or edits one, for the lights of one group.
 class SceneEditor extends StatefulWidget {
   const SceneEditor({
@@ -143,19 +189,25 @@ class _SceneEditorState extends State<SceneEditor> {
     return out;
   }
 
-  Future<void> _tryOn() async {
-    try {
-      for (final id in ids) {
-        await widget.state.bridge.put(
+  /// Ticked lights, or all of them when none is ticked.
+  List<String> get _tryTargets =>
+      selected.isEmpty ? ids : ids.where(selected.contains).toList();
+
+  String get _tryLabel => selected.isEmpty
+      ? 'Try on all ${ids.length} light${ids.length == 1 ? '' : 's'}'
+      : 'Try on ${selected.length} light${selected.length == 1 ? '' : 's'}';
+
+  Future<void> _tryOn() => writeToLights(context, [
+    for (final id in _tryTargets)
+      (
+        h.nameOf(id),
+        () => widget.state.bridge.put(
           'light',
           id,
           actionFor(caps[id]!, settings[id]!),
-        );
-      }
-    } catch (e) {
-      if (mounted) toast(context, '$e');
-    }
-  }
+        ),
+      ),
+  ], verb: 'Shown');
 
   void _save() {
     final n = name.text.trim();
@@ -207,15 +259,18 @@ class _SceneEditorState extends State<SceneEditor> {
                 child: Text('← ${h.nameOf(widget.groupId)}'),
               ),
               const SizedBox(width: 8),
-              SizedBox(
-                width: 280,
-                child: TextField(
-                  key: const ValueKey('scene-name'),
-                  controller: name,
-                  decoration: const InputDecoration(hintText: 'Scene name'),
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 280, minWidth: 160),
+                child: IntrinsicWidth(
+                  stepWidth: 280,
+                  child: TextField(
+                    key: const ValueKey('scene-name'),
+                    controller: name,
+                    decoration: const InputDecoration(hintText: 'Scene name'),
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),
@@ -224,23 +279,51 @@ class _SceneEditorState extends State<SceneEditor> {
                 widget.sceneId == null ? 'New · not saved' : 'Editing',
                 style: const TextStyle(color: C.secondary),
               ),
-              const Spacer(),
-              Tooltip(
-                message: writes
-                    ? 'Show this scene on the real lights now'
-                    : 'Needs “Allow changes”',
-                child: OutlinedButton(
-                  onPressed: writes ? _tryOn : null,
-                  child: const Text('Try on lights'),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    Tooltip(
+                      message: writes
+                          ? (selected.isEmpty
+                                ? 'Show this scene on all lights of the room now'
+                                : 'Show it on the ticked lights only; the others are not touched')
+                          : 'Needs “Allow changes”',
+                      child: OutlinedButton(
+                        onPressed: writes ? _tryOn : null,
+                        child: Text(_tryLabel),
+                      ),
+                    ),
+                    if (scene != null)
+                      OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: C.issue,
+                        ),
+                        onPressed: () async {
+                          if (await confirmDeleteScene(
+                            context,
+                            widget.state,
+                            scene!,
+                          )) {
+                            widget.onClose();
+                          }
+                        },
+                        child: const Text('Delete scene'),
+                      ),
+                    OutlinedButton(
+                      onPressed: widget.onClose,
+                      child: const Text('Cancel'),
+                    ),
+                    FilledButton(
+                      onPressed: _save,
+                      child: const Text('Save scene'),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 8),
-              OutlinedButton(
-                onPressed: widget.onClose,
-                child: const Text('Cancel'),
-              ),
-              const SizedBox(width: 8),
-              FilledButton(onPressed: _save, child: const Text('Save scene')),
             ],
           ),
         ),
@@ -261,7 +344,7 @@ class _SceneEditorState extends State<SceneEditor> {
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'Select lights to change them together · each light only gets what it can show · nothing lights up until “Try on lights”',
+                      'Tick lights to change them together · “Try on” uses the ticked lights (all if none) · each light only gets what it can show',
                       style: TextStyle(fontSize: 12, color: C.secondary),
                     ),
                   ],
