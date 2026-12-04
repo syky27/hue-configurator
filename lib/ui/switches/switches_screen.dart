@@ -21,6 +21,9 @@ class SwitchesScreen extends StatefulWidget {
 class _SwitchesScreenState extends State<SwitchesScreen> {
   final _selected = <String>{};
   String? _copied;
+
+  /// When only one button (or the dial) was copied: its resource id and label.
+  ({String id, String label})? _copiedOne;
   Widget? _panel;
 
   /// Model shown, from the filter chips; null shows all.
@@ -38,8 +41,9 @@ class _SwitchesScreenState extends State<SwitchesScreen> {
     return labels;
   }
 
-  void _copy(SwitchRow r) => setState(() {
+  void _copy(SwitchRow r, {({String id, String label})? one}) => setState(() {
     _copied = r.deviceId;
+    _copiedOne = one;
     _selected.remove(r.deviceId);
   });
 
@@ -57,6 +61,7 @@ class _SwitchesScreenState extends State<SwitchesScreen> {
         state: s,
         source: src,
         targets: targets,
+        only: _copiedOne,
         onDone: () => setState(() {
           _panel = null;
           _selected.clear();
@@ -234,7 +239,8 @@ class _SwitchesScreenState extends State<SwitchesScreen> {
           Text(
             [
               if (_selected.isNotEmpty) '${_selected.length} selected',
-              if (src != null) 'copied: ${src.name}',
+              if (src != null)
+                'copied: ${_copiedOne == null ? '' : '${_copiedOne!.label} · '}${src.name}',
             ].join(' · '),
             style: const TextStyle(
               color: Colors.white,
@@ -258,6 +264,7 @@ class _SwitchesScreenState extends State<SwitchesScreen> {
             onPressed: () => setState(() {
               _selected.clear();
               _copied = null;
+              _copiedOne = null;
             }),
             child: const Text('Clear', style: TextStyle(color: C.control)),
           ),
@@ -463,6 +470,7 @@ class _SwitchesScreenState extends State<SwitchesScreen> {
       message: [
         c.press ?? 'Not set',
         if (c.hold != null) '${c.holdPrefix}${c.hold}',
+        if (canEdit && r.programId != null) 'Right-click to copy this button',
       ].join('\n'),
       waitDuration: const Duration(milliseconds: 500),
       child: Material(
@@ -472,6 +480,9 @@ class _SwitchesScreenState extends State<SwitchesScreen> {
           key: ValueKey('cell-${r.deviceId}-$i'),
           borderRadius: BorderRadius.circular(6),
           onTap: canEdit ? () => _edit([r], i, label) : null,
+          onSecondaryTap: canEdit && r.programId != null
+              ? () => _copy(r, one: (id: c.resourceId, label: label))
+              : null,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             child: Column(

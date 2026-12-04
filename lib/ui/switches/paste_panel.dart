@@ -15,10 +15,14 @@ class PastePanel extends StatefulWidget {
     required this.source,
     required this.targets,
     required this.onDone,
+    this.only,
   });
   final AppState state;
   final SwitchRow source;
   final List<SwitchRow> targets;
+
+  /// Paste just this button (or the dial) of the source.
+  final ({String id, String label})? only;
   final VoidCallback onDone;
   @override
   State<PastePanel> createState() => _PastePanelState();
@@ -46,6 +50,7 @@ class _PastePanelState extends State<PastePanel> {
       retargetGroupId: (_sameAsSource[t.deviceId] ?? false) ? null : t.roomId,
       sceneOverrides: overrides,
       createMissing: create,
+      onlyResource: widget.only?.id,
     );
     final r = paste();
     return switch (_missing[t.deviceId]) {
@@ -89,7 +94,7 @@ class _PastePanelState extends State<PastePanel> {
       padding: const EdgeInsets.all(20),
       children: [
         Text(
-          'Paste onto $n switch${n == 1 ? '' : 'es'}',
+          '${widget.only == null ? 'Paste' : 'Paste “${widget.only!.label}”'} onto $n switch${n == 1 ? '' : 'es'}',
           style: Theme.of(context).textTheme.titleMedium,
         ),
         const SizedBox(height: 4),

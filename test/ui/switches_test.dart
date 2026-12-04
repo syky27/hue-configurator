@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hue_setup/core/changes/change_set.dart';
@@ -161,5 +162,34 @@ void main() {
       findsNothing,
     ); // whole cell is read-only
     expect(s.changes.pending, isEmpty);
+  });
+
+  testWidgets('right-clicking a cell copies just that button', (t) async {
+    final s = await pumpApp(t, section: Section.switches);
+    final src = dev(s, 'Dial Living Room'), dst = dev(s, 'Dial Switch Kitchen');
+    await t.tap(
+      find.byKey(ValueKey('cell-$src-0')),
+      buttons: kSecondaryMouseButton,
+    );
+    await t.pump();
+    expect(
+      find.textContaining('copied: Button 1 · Dial Living Room'),
+      findsOneWidget,
+    );
+    await t.tap(find.byKey(ValueKey('check-$dst')));
+    await t.pump();
+    await t.tap(find.text('Paste onto 1'));
+    await t.pumpAndSettle();
+    expect(find.text('Paste “Button 1” onto 1 switch'), findsOneWidget);
+    await t.tap(find.text('Apply to 1 switch'));
+    await t.pumpAndSettle();
+    final w = s.changes.pending.whereType<WriteProgram>().single;
+    final row = s.home.switches().firstWhere((x) => x.deviceId == dst);
+    final own = s.home.byId(row.programId!)!['configuration']['buttons'] as Map;
+    final pasted = w.configuration['buttons'] as Map;
+    for (final c in [2, 3, 4]) {
+      final id = row.buttonIds[c]!;
+      expect(jsonEncode(pasted[id]), jsonEncode(own[id]), reason: 'button $c');
+    }
   });
 }

@@ -373,6 +373,7 @@ PasteResult pasteProgram({
   String? retargetGroupId,
   Map<String, String> sceneOverrides = const {},
   bool createMissing = false,
+  String? onlyResource,
 }) {
   final src = source.programId == null
       ? null
@@ -394,6 +395,11 @@ PasteResult pasteProgram({
   }
 
   final cfg = jsonCopy(src!);
+  if (onlyResource != null) {
+    for (final part in ['buttons', 'rotaries']) {
+      (cfg[part] as Map?)?.removeWhere((k, _) => k != onlyResource);
+    }
+  }
   cfg['device'] = {'rid': target.deviceId, 'rtype': 'device'};
   final modelId = h.byId(target.deviceId)?['product_data']?['model_id'];
   if (modelId != null) cfg['model_id'] = modelId;
@@ -492,7 +498,9 @@ PasteResult pasteProgram({
     }
   }
   return PasteResult(
-    configuration: cfg,
+    configuration: onlyResource == null
+        ? cfg
+        : _mergeOne(cfg, idMap[onlyResource], target, h),
     unmatchedScenes: match.unmatched,
     matchedScenes: match.mapped,
     createsProgram: target.programId == null,
@@ -500,6 +508,30 @@ PasteResult pasteProgram({
     newScenes: newScenes,
     skipEmptiesButton: empties,
   );
+}
+
+/// The target's own program with only the pasted button (or dial) `id`
+/// taken from `pasted`.
+Map<String, dynamic> _mergeOne(
+  Map<String, dynamic> pasted,
+  String? id,
+  SwitchRow target,
+  Home h,
+) {
+  final own = target.programId == null
+      ? null
+      : h.byId(target.programId!)?['configuration'] as Map<String, dynamic>?;
+  if (own == null || id == null) return pasted;
+  final out = jsonCopy(own);
+  for (final part in ['buttons', 'rotaries']) {
+    final mine = (pasted[part] as Map?)?[id];
+    if (mine != null) {
+      (out[part] ??= <String, dynamic>{})[id] = mine;
+    } else {
+      (out[part] as Map?)?.remove(id);
+    }
+  }
+  return out;
 }
 
 /// Placeholder id of the copy of `sceneId` to be created in `groupId`; the

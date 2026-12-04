@@ -341,4 +341,51 @@ void main() {
     }
     fail('hold scenes were not moved to Kids bedroom');
   });
+
+  test('pasting one button leaves the other buttons and the dial alone', () {
+    final src = sw('Dial Living Room'), dst = sw('Dial Switch Kitchen');
+    Map<String, dynamic> cfg(SwitchRow x) =>
+        h.byId(x.programId!)!['configuration'] as Map<String, dynamic>;
+    final full = pasteProgram(
+      source: src,
+      target: dst,
+      h: h,
+      retargetGroupId: dst.roomId,
+    );
+    final one = pasteProgram(
+      source: src,
+      target: dst,
+      h: h,
+      retargetGroupId: dst.roomId,
+      onlyResource: src.buttonIds[1],
+    );
+    expect(one.incompatibleReason, isNull);
+    final b1 = dst.buttonIds[1]!;
+    final buttons = one.configuration['buttons'] as Map;
+    expect(buttons[b1], full.configuration['buttons'][b1]);
+    for (final c in [2, 3, 4]) {
+      final id = dst.buttonIds[c]!;
+      expect(buttons[id], cfg(dst)['buttons'][id], reason: 'button $c');
+    }
+    expect(one.configuration['rotaries'], cfg(dst)['rotaries']);
+    expect(one.configuration['device']['rid'], dst.deviceId);
+  });
+
+  test("pasting one button only maps that button's scenes", () {
+    final src = sw('Dial Living Room'), dst = sw('Dial Switch Kitchen');
+    final one = pasteProgram(
+      source: src,
+      target: dst,
+      h: h,
+      retargetGroupId: dst.roomId,
+      onlyResource: src.buttonIds[1],
+    );
+    final b1 = jsonEncode(
+      (h.byId(src.programId!)!['configuration']
+          as Map)['buttons'][src.buttonIds[1]],
+    );
+    for (final id in [...one.matchedScenes.keys, ...one.unmatchedScenes]) {
+      expect(b1, contains(id));
+    }
+  });
 }
