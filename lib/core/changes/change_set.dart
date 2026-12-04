@@ -286,6 +286,16 @@ class DeleteSchedule extends Change {
   List<Op> ops(Home h) => [Op('DELETE', 'behavior_instance', id, const {})];
 }
 
+/// One write the restore planner worked out (a backup, a compare, an import).
+class RestoreWrite extends Change {
+  RestoreWrite(this.op, this.summary);
+  final Op op;
+  @override
+  final String summary;
+  @override
+  List<Op> ops(Home h) => [op];
+}
+
 class ApplyResult {
   ApplyResult({
     this.written = const [],

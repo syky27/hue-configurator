@@ -6,6 +6,7 @@ import '../core/changes/change_set.dart';
 import '../core/changes/undo_history.dart';
 import '../core/home/home.dart';
 import '../core/safety/write_guard.dart';
+import 'settings/settings_host.dart';
 
 enum Section { lights, switches, motion, scenes, schedules, devices, settings }
 
@@ -16,6 +17,7 @@ class AppState extends ChangeNotifier {
     required this.bridge,
     required this.undo,
     this.bridgeLabel = 'Hue Bridge',
+    this.host,
   }) {
     bridge.onChange = notifyListeners;
     changes.onChange = notifyListeners;
@@ -24,6 +26,10 @@ class AppState extends ChangeNotifier {
   final GuardedBridge bridge;
   final UndoLog undo;
   final String bridgeLabel;
+
+  /// Saved bridges, backups and file dialogs for Settings; null in tests
+  /// that don't need them.
+  final SettingsHost? host;
   final changes = ChangeSet();
   Home home = Home(const []);
   bool loading = true;

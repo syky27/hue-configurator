@@ -10,6 +10,7 @@ import 'lights/lights_screen.dart';
 import 'motion/motion_screen.dart';
 import 'scenes/scenes_screen.dart';
 import 'schedules/schedules_screen.dart';
+import 'settings/bridge_menu.dart';
 import 'settings/settings_screen.dart';
 import 'switches/switches_screen.dart';
 import 'theme.dart';
@@ -25,7 +26,7 @@ class Shell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: state,
+    listenable: Listenable.merge([state, ?state.host]),
     builder: (context, _) => Scaffold(
       body: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -271,12 +272,7 @@ class _Sidebar extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        '${state.bridgeLabel} · ${state.error == null ? 'connected' : 'not reachable'}',
-                        style: const TextStyle(fontWeight: FontWeight.w500),
-                      ),
-                    ),
+                    Flexible(child: BridgeMenu(state: state)),
                   ],
                 ),
                 const SizedBox(height: 4),
