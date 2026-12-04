@@ -108,4 +108,39 @@ void main() {
     );
     expect(b.onPressed, isNull);
   });
+
+  testWidgets('a zone can get lights added from its own view', (t) async {
+    final s = await pumpApp(t);
+    await openRoom(t, 'Strips');
+    await t.tap(find.text('+ Add lights…'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const ValueKey('picker-search')), 'K1');
+    await t.pump();
+    await t.tap(find.widgetWithText(CheckboxListTile, 'K1'));
+    await t.pump();
+    await t.tap(find.widgetWithText(FilledButton, 'Add 1 light'));
+    await t.pumpAndSettle();
+    final c = s.changes.pending.single as SetZoneMembership;
+    expect(c.member, isTrue);
+    expect(c.lightIds, [
+      s.home.lights().firstWhere((l) => l.name == 'K1').lightId,
+    ]);
+  });
+
+  testWidgets('adding a light to a room moves it and says from where', (
+    t,
+  ) async {
+    final s = await pumpApp(t);
+    await openRoom(t, 'Balcony');
+    await t.tap(find.text('+ Add lights…'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const ValueKey('picker-search')), 'K1');
+    await t.pump();
+    expect(find.textContaining('now in Kitchen'), findsWidgets);
+    await t.tap(find.widgetWithText(CheckboxListTile, 'K1'));
+    await t.pump();
+    await t.tap(find.widgetWithText(FilledButton, 'Add 1 light'));
+    await t.pumpAndSettle();
+    expect(s.changes.pending.single, isA<MoveToRoom>());
+  });
 }

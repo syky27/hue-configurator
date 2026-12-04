@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../core/changes/change_set.dart';
 import '../../core/home/home.dart';
 import '../app_state.dart';
+import '../common/light_picker.dart';
 import '../common/widgets.dart';
 import '../theme.dart';
 
@@ -271,6 +272,16 @@ class _LightsScreenState extends State<LightsScreen> {
                           : ' · $factory still have factory names'}',
                       style: const TextStyle(color: C.secondary),
                     ),
+                    const Spacer(),
+                    if (_group != null &&
+                        h.byId(_group!)?['type'] != 'bridge_home')
+                      OutlinedButton(
+                        onPressed: () async {
+                          final add = await pickLightsFor(context, h, _group!);
+                          if (add != null) addLightsToGroup(s, h, _group!, add);
+                        },
+                        child: const Text('+ Add lights…'),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 12),

@@ -240,4 +240,35 @@ void main() {
     await settleIo(t);
     expect(lastFake.writes.map((w) => w.id), [lamp]);
   });
+
+  testWidgets('the scene editor can add a light to its zone and the scene', (
+    t,
+  ) async {
+    final s = await pumpApp(t, section: Section.scenes);
+    await openGroup(t, 'Strips');
+    await t.tap(find.text('+ New scene'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('+ Add lights…'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const ValueKey('picker-search')), 'K1');
+    await t.pump();
+    await t.tap(find.widgetWithText(CheckboxListTile, 'K1'));
+    await t.pump();
+    await t.tap(find.widgetWithText(FilledButton, 'Add 1 light'));
+    await t.pumpAndSettle();
+    final k1 = lightId(s, 'K1');
+    expect(find.byKey(ValueKey('scene-check-$k1')), findsOneWidget);
+    await t.enterText(find.byKey(const ValueKey('scene-name')), 'With K1');
+    await t.tap(find.text('Save scene'));
+    await t.pumpAndSettle();
+    expect(
+      s.changes.pending.first,
+      isA<SetZoneMembership>(),
+    ); // zone first, then the scene
+    final scene = s.changes.pending.last as WriteScene;
+    expect(
+      (scene.body['actions'] as List).map((a) => a['target']['rid']),
+      contains(k1),
+    );
+  });
 }

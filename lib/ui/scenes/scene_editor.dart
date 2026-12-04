@@ -4,6 +4,7 @@ import '../../core/changes/change_set.dart';
 import '../../core/home/home.dart';
 import '../../core/scenes/scene_model.dart';
 import '../app_state.dart';
+import '../common/light_picker.dart';
 import '../common/widgets.dart';
 import '../theme.dart';
 import 'color_picker.dart';
@@ -393,9 +394,42 @@ class _SceneEditorState extends State<SceneEditor> {
               : () => _spread(ids.where(selected.contains)),
           child: Text('Spread over ${selected.length} selected'),
         ),
+        if (h.byId(widget.groupId)?['type'] != 'bridge_home')
+          OutlinedButton(
+            onPressed: _addLights,
+            child: const Text('+ Add lights…'),
+          ),
       ],
     ),
   );
+
+  /// Adds lights to this room or zone (as a pending change) and to the scene.
+  Future<void> _addLights() async {
+    final picked = await pickLightsFor(
+      context,
+      widget.state.preview,
+      widget.groupId,
+    );
+    if (picked == null || !mounted) return;
+    addLightsToGroup(
+      widget.state,
+      widget.state.preview,
+      widget.groupId,
+      picked,
+    );
+    setState(() {
+      for (final l in picked) {
+        if (ids.contains(l.lightId)) continue;
+        ids.add(l.lightId);
+        caps[l.lightId] = LightCaps.of(h.byId(l.lightId)!);
+        settings[l.lightId] = LightSetting(
+          on: true,
+          brightness: 100,
+          mirek: caps[l.lightId]!.white ? 370 : null,
+        );
+      }
+    });
+  }
 
   Widget _head() => SizedBox(
     height: 40,
