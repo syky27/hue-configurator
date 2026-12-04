@@ -15,6 +15,18 @@ void main() {
     await t.pump();
   }
 
+  Future<void> newEmptyScene(WidgetTester t) async {
+    await t.tap(find.text('+ New scene'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Empty'));
+    await t.pumpAndSettle();
+  }
+
+  String nameField(WidgetTester t) => t
+      .widget<TextField>(find.byKey(const ValueKey('scene-name')))
+      .controller!
+      .text;
+
   String lightId(AppState s, String name) =>
       s.home.lights().firstWhere((l) => l.name == name).lightId;
 
@@ -36,8 +48,7 @@ void main() {
   testWidgets('a white-only selection offers only the Kelvin scale', (t) async {
     final s = await pumpApp(t, section: Section.scenes);
     await openGroup(t, 'Hallway');
-    await t.tap(find.text('+ New scene'));
-    await t.pumpAndSettle();
+    await newEmptyScene(t);
     await t.tap(
       find.byKey(ValueKey('scene-check-${lightId(s, 'Hue ambiance lamp 1')}')),
     );
@@ -57,8 +68,7 @@ void main() {
   testWidgets('a colour selection offers the colour wheel', (t) async {
     final s = await pumpApp(t, section: Section.scenes);
     await openGroup(t, 'Hallway');
-    await t.tap(find.text('+ New scene'));
-    await t.pumpAndSettle();
+    await newEmptyScene(t);
     await t.tap(
       find.byKey(ValueKey('scene-check-${lightId(s, 'Hue color lamp 1')}')),
     );
@@ -69,8 +79,7 @@ void main() {
   testWidgets('saving a new scene adds a pending change', (t) async {
     final s = await pumpApp(t, section: Section.scenes);
     await openGroup(t, 'Kitchen');
-    await t.tap(find.text('+ New scene'));
-    await t.pumpAndSettle();
+    await newEmptyScene(t);
     await t.enterText(find.byKey(const ValueKey('scene-name')), 'Evening glow');
     await t.tap(find.text('Spread over all'));
     await t.pump();
@@ -84,8 +93,7 @@ void main() {
   testWidgets('try on lights is disabled while read-only', (t) async {
     await pumpApp(t, section: Section.scenes);
     await openGroup(t, 'Kitchen');
-    await t.tap(find.text('+ New scene'));
-    await t.pumpAndSettle();
+    await newEmptyScene(t);
     expect(
       t
           .widget<OutlinedButton>(
@@ -113,8 +121,7 @@ void main() {
   Future<AppState> openColourPicker(WidgetTester t) async {
     final s = await pumpApp(t, section: Section.scenes);
     await openGroup(t, 'Hallway');
-    await t.tap(find.text('+ New scene'));
-    await t.pumpAndSettle();
+    await newEmptyScene(t);
     await t.tap(
       find.byKey(ValueKey('scene-check-${lightId(s, 'Hue color lamp 1')}')),
     );
@@ -221,8 +228,7 @@ void main() {
     final s = await pumpApp(t, section: Section.scenes);
     await t.runAsync(() => s.bridge.enableWrites());
     await openGroup(t, 'Hallway');
-    await t.tap(find.text('+ New scene'));
-    await t.pumpAndSettle();
+    await newEmptyScene(t);
     lastFake.failAfter(0);
     await t.tap(find.widgetWithText(OutlinedButton, 'Try on all 5 lights'));
     await settleIo(t);
@@ -235,8 +241,7 @@ void main() {
     final s = await pumpApp(t, section: Section.scenes);
     await t.runAsync(() => s.bridge.enableWrites());
     await openGroup(t, 'Hallway');
-    await t.tap(find.text('+ New scene'));
-    await t.pumpAndSettle();
+    await newEmptyScene(t);
     final lamp = lightId(s, 'Hue color lamp 1');
     await t.tap(find.byKey(ValueKey('scene-check-$lamp')));
     await t.pump();
@@ -250,8 +255,7 @@ void main() {
   ) async {
     final s = await pumpApp(t, section: Section.scenes);
     await openGroup(t, 'Strips');
-    await t.tap(find.text('+ New scene'));
-    await t.pumpAndSettle();
+    await newEmptyScene(t);
     await t.tap(find.text('+ Add lights…'));
     await t.pumpAndSettle();
     await t.enterText(find.byKey(const ValueKey('picker-search')), 'K1');
@@ -287,8 +291,7 @@ void main() {
   ) async {
     final s = await pumpApp(t, section: Section.scenes);
     await openGroup(t, 'Hallway');
-    await t.tap(find.text('+ New scene'));
-    await t.pumpAndSettle();
+    await newEmptyScene(t);
     expect(find.textContaining('Moves on'), findsNothing);
     await t.tap(find.byKey(const ValueKey('colours-move')));
     await t.pump();
@@ -309,8 +312,7 @@ void main() {
   ) async {
     final s = await pumpApp(t, section: Section.scenes);
     await openGroup(t, 'Hallway');
-    await t.tap(find.text('+ New scene'));
-    await t.pumpAndSettle();
+    await newEmptyScene(t);
     await t.enterText(find.byKey(const ValueKey('scene-name')), 'Still');
     await t.tap(find.text('Save scene'));
     await t.pumpAndSettle();
@@ -405,8 +407,7 @@ void main() {
   ) async {
     final s = await pumpApp(t, section: Section.scenes);
     await openGroup(t, 'Balcony');
-    await t.tap(find.text('+ New scene'));
-    await t.pumpAndSettle();
+    await newEmptyScene(t);
     final strip = lightId(s, 'Balcony Strip');
     await t.tap(find.byKey(ValueKey('scene-check-$strip')));
     await t.pump();
@@ -436,8 +437,7 @@ void main() {
     // reopen a fresh editor: reverse, then drag the first point to the end
     s.changes.discard();
     await t.pump();
-    await t.tap(find.text('+ New scene'));
-    await t.pumpAndSettle();
+    await newEmptyScene(t);
     await t.tap(find.byKey(ValueKey('scene-check-$strip')));
     await t.pump();
     await t.tap(find.text('Fill from palette'));
@@ -463,8 +463,7 @@ void main() {
   ) async {
     final s = await pumpApp(t, section: Section.scenes);
     await openGroup(t, 'Balcony');
-    await t.tap(find.text('+ New scene'));
-    await t.pumpAndSettle();
+    await newEmptyScene(t);
     await t.tap(
       find.byKey(ValueKey('scene-check-${lightId(s, 'Balcony Strip')}')),
     );
@@ -572,5 +571,88 @@ void main() {
           .text,
       'Relax 2',
     );
+  });
+
+  testWidgets('new scene opens the gallery', (t) async {
+    await pumpApp(t, section: Section.scenes);
+    await openGroup(t, 'Hallway');
+    await t.tap(find.text('+ New scene'));
+    await t.pumpAndSettle();
+    for (final x in ['Gallery', 'From other rooms', 'Empty']) {
+      expect(find.text(x), findsOneWidget);
+    }
+    for (final p in scenePresets) {
+      expect(find.byKey(ValueKey('preset-${p.name}')), findsOneWidget);
+    }
+    await t.tap(find.byKey(const ValueKey('preset-Ocean')));
+    await t.pumpAndSettle();
+    expect(nameField(t), 'Ocean');
+  });
+
+  Future<AppState> openFromOtherRooms(
+    WidgetTester t, {
+    List<Map<String, dynamic>>? resources,
+  }) async {
+    final s = await pumpApp(t, section: Section.scenes, resources: resources);
+    await openGroup(t, 'Hallway');
+    await t.tap(find.text('+ New scene'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('From other rooms'));
+    await t.pumpAndSettle();
+    return s;
+  }
+
+  String roomId(AppState s, String name) =>
+      s.home.rooms().firstWhere((r) => r.name == name).id;
+
+  testWidgets('copying a scene from another room', (t) async {
+    final s = await openFromOtherRooms(t);
+    final relax = s.home
+        .scenesIn(roomId(s, 'Kitchen'))
+        .firstWhere((x) => x['metadata']['name'] == 'Relax');
+    expect(find.text('KITCHEN'), findsOneWidget);
+    final tile = find.byKey(ValueKey('from-${relax['id']}'));
+    await t.ensureVisible(tile);
+    await t.tap(tile);
+    await t.pumpAndSettle();
+    // Hallway already has a Relax
+    expect(nameField(t), 'Relax 2');
+  });
+
+  testWidgets("the room's own scenes aren't offered", (t) async {
+    final s = await openFromOtherRooms(t);
+    for (final x in s.home.scenesIn(roomId(s, 'Hallway'))) {
+      expect(find.byKey(ValueKey('from-${x['id']}')), findsNothing);
+    }
+  });
+
+  testWidgets("a scene with no colours isn't offered", (t) async {
+    final rs = loadFixture();
+    final kitchen = findNamed(rs, 'room', 'Kitchen');
+    final light = rs.firstWhere((r) => r['type'] == 'light')['id'];
+    rs.add({
+      'id': 'all-off-scene',
+      'type': 'scene',
+      'metadata': {'name': 'All off'},
+      'group': {'rid': kitchen['id'], 'rtype': 'room'},
+      'actions': [
+        {
+          'target': {'rid': light, 'rtype': 'light'},
+          'action': {
+            'on': {'on': false},
+          },
+        },
+      ],
+    });
+    await openFromOtherRooms(t, resources: rs);
+    expect(find.byKey(const ValueKey('from-all-off-scene')), findsNothing);
+    expect(find.text('All off'), findsNothing);
+  });
+
+  testWidgets('Empty opens a blank editor', (t) async {
+    await pumpApp(t, section: Section.scenes);
+    await openGroup(t, 'Hallway');
+    await newEmptyScene(t);
+    expect(nameField(t), '');
   });
 }

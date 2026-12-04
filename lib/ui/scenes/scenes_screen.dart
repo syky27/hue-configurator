@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../core/changes/change_set.dart';
 import '../../core/home/home.dart';
+import '../../core/scenes/presets.dart';
 import '../../core/scenes/scene_model.dart';
 import '../app_state.dart';
 import '../common/widgets.dart';
 import '../theme.dart';
 import 'color_picker.dart';
 import 'scene_editor.dart';
+import 'scene_picker.dart';
 
 class ScenesScreen extends StatefulWidget {
   const ScenesScreen({super.key, required this.state});
@@ -19,6 +21,8 @@ class ScenesScreen extends StatefulWidget {
 class _ScenesScreenState extends State<ScenesScreen> {
   String? _group;
   bool _editing = false;
+  bool _picking = false;
+  SceneLook? _start;
   String? _sceneId;
   AppState get s => widget.state;
 
@@ -34,13 +38,31 @@ class _ScenesScreenState extends State<ScenesScreen> {
     final groups = _groups(h);
     final g = _group ?? groups.firstOrNull?.$1;
     if (g == null) return const Center(child: Text('No rooms yet.'));
+    if (_picking) {
+      return ScenePicker(
+        key: ValueKey('pick-$g'),
+        state: s,
+        groupId: g,
+        onPick: (look) => setState(() {
+          _picking = false;
+          _start = look;
+          _editing = true;
+          _sceneId = null;
+        }),
+        onCancel: () => setState(() => _picking = false),
+      );
+    }
     if (_editing) {
       return SceneEditor(
         key: ValueKey('$g-$_sceneId'),
         state: s,
         groupId: g,
         sceneId: _sceneId,
-        onClose: () => setState(() => _editing = false),
+        start: _start,
+        onClose: () => setState(() {
+          _editing = false;
+          _start = null;
+        }),
       );
     }
     final scenes = h.scenesIn(g)
@@ -97,10 +119,7 @@ class _ScenesScreenState extends State<ScenesScreen> {
                   FilledButton(
                     onPressed: lights.isEmpty
                         ? null
-                        : () => setState(() {
-                            _editing = true;
-                            _sceneId = null;
-                          }),
+                        : () => setState(() => _picking = true),
                     child: const Text('+ New scene'),
                   ),
                 ],
