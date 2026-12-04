@@ -189,9 +189,16 @@ class _LightsScreenState extends State<LightsScreen> {
     }
   }
 
-  Future<void> _renameGroup(Home h) async {
-    final g = h.byId(_group!)!;
-    final old = h.nameOf(_group!);
+  Future<void> _deleteGroup(Home h, String id) async {
+    final cs = await askDeleteGroup(context, h, id);
+    if (cs == null) return;
+    cs.forEach(s.addChange);
+    if (_group == id) setState(() => _group = null);
+  }
+
+  Future<void> _renameGroup(Home h, String id) async {
+    final g = h.byId(id)!;
+    final old = h.nameOf(id);
     final name = TextEditingController(text: old);
     final ok = await showDialog<bool>(
       context: context,
@@ -216,7 +223,7 @@ class _LightsScreenState extends State<LightsScreen> {
     final n = name.text.trim();
     if (ok == true && n.isNotEmpty && n != old) {
       s.addChange(
-        UpdateResource(g['type'] as String, _group!, {
+        UpdateResource(g['type'] as String, id, {
           'metadata': {'name': n},
         }, 'Rename ${g['type']} “$old” → “$n”'),
       );
@@ -262,7 +269,7 @@ class _LightsScreenState extends State<LightsScreen> {
                           size: 18,
                           color: C.secondary,
                         ),
-                        onPressed: () => _renameGroup(h),
+                        onPressed: () => _renameGroup(h, _group!),
                       ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -292,12 +299,7 @@ class _LightsScreenState extends State<LightsScreen> {
                         style: OutlinedButton.styleFrom(
                           foregroundColor: C.issue,
                         ),
-                        onPressed: () async {
-                          final cs = await askDeleteGroup(context, h, _group!);
-                          if (cs == null) return;
-                          cs.forEach(s.addChange);
-                          setState(() => _group = null);
-                        },
+                        onPressed: () => _deleteGroup(h, _group!),
                         child: Text('Delete $t…'),
                       ),
                     ],
@@ -351,6 +353,30 @@ class _LightsScreenState extends State<LightsScreen> {
                   ),
                 ),
                 Text('$count', style: const TextStyle(color: C.secondary)),
+                if (id != null)
+                  PopupMenuButton<String>(
+                    key: ValueKey('group-menu-$id'),
+                    tooltip: 'More',
+                    padding: EdgeInsets.zero,
+                    iconSize: 18,
+                    icon: const Icon(Icons.more_horiz, color: C.secondary),
+                    onSelected: (v) => v == 'rename'
+                        ? _renameGroup(h, id)
+                        : _deleteGroup(h, id),
+                    itemBuilder: (_) => [
+                      const PopupMenuItem(
+                        value: 'rename',
+                        child: Text('Rename…'),
+                      ),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Text(
+                          'Delete ${h.byId(id)?['type'] ?? 'room'}…',
+                          style: const TextStyle(color: C.issue),
+                        ),
+                      ),
+                    ],
+                  ),
               ],
             ),
           ),

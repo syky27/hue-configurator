@@ -111,4 +111,29 @@ void main() {
     expect(t.widget<FilledButton>(button).onPressed, isNull);
     expect(s.changes.pending, isEmpty);
   });
+
+  String roomId(s, String name) =>
+      s.home.rooms().firstWhere((r) => r.name == name).id as String;
+
+  testWidgets('the ••• menu renames a room from the list', (t) async {
+    final s = await pumpApp(t);
+    await t.tap(find.byKey(ValueKey('group-menu-${roomId(s, 'Balcony')}')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Rename…'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).last, 'Terrace');
+    await t.tap(find.widgetWithText(FilledButton, 'Rename'));
+    await t.pumpAndSettle();
+    final c = s.changes.pending.single as UpdateResource;
+    expect(c.summary, 'Rename room “Balcony” → “Terrace”');
+  });
+
+  testWidgets('the ••• menu deletes a room from the list', (t) async {
+    final s = await pumpApp(t);
+    await t.tap(find.byKey(ValueKey('group-menu-${roomId(s, 'Balcony')}')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Delete room…'));
+    await t.pumpAndSettle();
+    expect(find.text('Delete room “Balcony”?'), findsOneWidget);
+  });
 }
