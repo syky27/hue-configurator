@@ -296,4 +296,12 @@ void main() {
     expect((round.on, round.speed), (true, 0.9));
     expect(round.palette, [pink]);
   });
+
+  test('a white survives the trip through xy', () {
+    for (final m in [153, 250, 366, 447, 500]) {
+      final c = mirekToXy(m);
+      // xyToMirek (McCamy) is ~1% off at the warm end
+      expect(xyToMirek(c.x, c.y), closeTo(m, m * 0.015), reason: '$m mirek');
+    }
+  });
 }

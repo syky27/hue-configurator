@@ -86,11 +86,7 @@ SceneLook lookFromScene(Map<String, dynamic> scene) {
           for (final s in on) ...[
             ?s.xy,
             ...?s.gradient,
-            if (s.mirek != null)
-              () {
-                final (r, g, b) = mirekToRgb(s.mirek!);
-                return rgbToXy(r, g, b);
-              }(),
+            if (s.mirek != null) mirekToXy(s.mirek!),
           ],
         }.toList();
   return SceneLook(

@@ -314,6 +314,31 @@ XY rgbToXy(double r, double g, double b) {
   );
 }
 
+/// Colour temperature (mirek) to the CIE xy on the white line (Kim et al.
+/// cubic fit, valid 1667–25000 K).
+XY mirekToXy(int mirek) {
+  final t = (1e6 / mirek).clamp(1667, 25000).toDouble();
+  final k = 1e3 / t;
+  final x = t <= 4000
+      ? -0.2661239 * k * k * k - 0.2343589 * k * k + 0.8776956 * k + 0.179910
+      : -3.0258469 * k * k * k + 2.1070379 * k * k + 0.2226347 * k + 0.240390;
+  final y = t <= 2222
+      ? -1.1063814 * x * x * x -
+            1.34811020 * x * x +
+            2.18555832 * x -
+            0.20219683
+      : t <= 4000
+      ? -0.9549476 * x * x * x -
+            1.37418593 * x * x +
+            2.09137015 * x -
+            0.16748867
+      : 3.0817580 * x * x * x -
+            5.87338670 * x * x +
+            3.75112997 * x -
+            0.37001483;
+  return (x: x, y: y);
+}
+
 /// Colour temperature (mirek) to sRGB (0..1), for swatches.
 (double, double, double) mirekToRgb(int mirek) {
   final t = 1e6 / mirek / 100;

@@ -48,6 +48,10 @@ void main() {
     final on = settingsFromScene(relax).values.where((s) => s.on).toList();
     final look = lookFromScene(relax);
     expect(look.colors, isNotEmpty);
+    for (final c in look.colors) {
+      final m = on.firstWhere((s) => s.mirek != null).mirek!;
+      expect(xyToMirek(c.x, c.y), closeTo(m, 3));
+    }
     expect(
       look.brightness,
       closeTo(
