@@ -289,18 +289,26 @@ class _MotionScreenState extends State<MotionScreen> {
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            for (final n in a.sensorLightNames)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: C.panel,
-                  border: Border.all(color: C.control),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Text(n),
+            for (final l in h.lights().where(
+              (l) => a.sensorDeviceIds.contains(l.deviceId),
+            ))
+              ActionChip(
+                avatar: const Icon(Icons.lightbulb_outline, size: 16),
+                label: Text(l.name),
+                backgroundColor: C.panel,
+                tooltip: s.bridge.writesEnabled
+                    ? 'Blink ${l.name}'
+                    : 'Blink needs “Allow changes”',
+                onPressed: s.bridge.writesEnabled
+                    ? () => writeToLights(context, [
+                        (
+                          l.name,
+                          () => s.bridge.put('light', l.lightId, {
+                            'identify': {'action': 'identify'},
+                          }),
+                        ),
+                      ], verb: 'Blinking')
+                    : null,
               ),
             OutlinedButton(
               onPressed: () => _changeSensors(a, h),
@@ -560,6 +568,18 @@ class _MotionScreenState extends State<MotionScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
+                Text(
+                  picked.length < 3
+                      ? '${picked.length} picked: Philips needs at least 3 lights per motion area.'
+                      : picked.length > 4
+                      ? '${picked.length} picked: Philips recommends 3–4 lights, spaced 1–7 m apart.'
+                      : '${picked.length} picked: good (3–4 recommended, spaced 1–7 m apart).',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: picked.length < 3 ? C.issue : C.secondary,
+                  ),
+                ),
+                const SizedBox(height: 8),
                 Expanded(
                   child: ListView(
                     children: [
@@ -590,7 +610,9 @@ class _MotionScreenState extends State<MotionScreen> {
               child: const Text('Cancel'),
             ),
             FilledButton(
-              onPressed: picked.isEmpty ? null : () => Navigator.pop(c, true),
+              onPressed: picked.length < 3
+                  ? null
+                  : () => Navigator.pop(c, true),
               child: Text(
                 'Use ${picked.length} light${picked.length == 1 ? '' : 's'}',
               ),

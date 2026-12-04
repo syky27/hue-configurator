@@ -85,4 +85,47 @@ void main() {
     );
     expect(b.onPressed, isNull);
   });
+
+  testWidgets('clicking a sensor light blinks just that light', (t) async {
+    final s = await pumpApp(t, section: Section.motion);
+    await t.runAsync(() => s.bridge.enableWrites());
+    await t.pump();
+    await t.tap(find.widgetWithText(ActionChip, 'Hue color lamp 1'));
+    await settleIo(t);
+    final lamp = s.home
+        .lights()
+        .firstWhere((l) => l.name == 'Hue color lamp 1')
+        .lightId;
+    expect(lastFake.writes.single.id, lamp);
+    expect(lastFake.writes.single.body, {
+      'identify': {'action': 'identify'},
+    });
+  });
+
+  testWidgets('sensor light chips do nothing while read-only', (t) async {
+    await pumpApp(t, section: Section.motion);
+    expect(
+      t
+          .widget<ActionChip>(
+            find.widgetWithText(ActionChip, 'Hue color lamp 1'),
+          )
+          .onPressed,
+      isNull,
+    );
+  });
+
+  testWidgets('fewer than 3 sensor lights is refused', (t) async {
+    await pumpApp(t, section: Section.motion);
+    await t.tap(find.text('Change sensor lights…'));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(CheckboxListTile, 'Hue ambiance lamp 1'));
+    await t.tap(find.widgetWithText(CheckboxListTile, 'Hue ambiance lamp 3'));
+    await t.pump();
+    expect(find.textContaining('at least 3'), findsWidgets);
+    final b = find.ancestor(
+      of: find.textContaining('Use 2 lights'),
+      matching: find.byType(FilledButton),
+    );
+    expect(t.widget<FilledButton>(b).onPressed, isNull);
+  });
 }
