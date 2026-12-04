@@ -1,0 +1,173 @@
+# On a v* tag (or manual run): build the macOS app (universal), sign it with the
+# Developer ID and notarize it when the signing secrets are set, package a .dmg
+# and attach it to a DRAFT GitHub Release. Without the secrets (forks) the .dmg
+# is unsigned. Same setup as redtick; see docs/RELEASE_SIGNING.md.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: 3.44.3
+
+jobs:
+  macos:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version from tag
+        id: ver
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            TAG="$GITHUB_REF_NAME"; RAW="${TAG#v}"; VERSION="${RAW%%+*}"
+          else
+            V=$(grep '^version:' pubspec.yaml | sed 's/version:[[:space:]]*//')
+            VERSION="${V%%+*}"; TAG="${GITHUB_REF_NAME//\//-}-dev"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+      - run: flutter test
+      - run: flutter build macos --release --build-name=${{ steps.ver.outputs.version }} --build-number=${{ github.run_number }}
+
+      - name: Detect signing secrets
+        id: sign
+        run: |
+          if [[ -n "${{ secrets.MACOS_CERT_P12_BASE64 }}" && -n "${{ secrets.ASC_KEY_P8_BASE64 }}" ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Signing secrets absent: producing an UNSIGNED .dmg."
+          fi
+
+      - name: Import Developer ID certificate
+        if: steps.sign.outputs.enabled == 'true'
+        env:
+          MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          MACOS_KEYCHAIN_PASSWORD: ${{ secrets.MACOS_KEYCHAIN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          CERT="$RUNNER_TEMP/devid.p12"
+          echo -n "$MACOS_CERT_P12_BASE64" | base64 --decode > "$CERT"
+          security create-keychain -p "$MACOS_KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$MACOS_KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          # `security import` can reject a newer-format .p12; normalise it with openssl then.
+          if ! security import "$CERT" -P "$MACOS_CERT_PASSWORD" -A -f pkcs12 \
+               -k "$KEYCHAIN" -T /usr/bin/codesign 2>/tmp/imp.err; then
+            echo "Direct import failed ($(cat /tmp/imp.err)); normalising .p12 via openssl"
+            OSSL=$([ -x /opt/homebrew/opt/openssl@3/bin/openssl ] \
+              && echo /opt/homebrew/opt/openssl@3/bin/openssl || command -v openssl)
+            ( "$OSSL" pkcs12 -in "$CERT" -nodes -passin "pass:$MACOS_CERT_PASSWORD" -out "$RUNNER_TEMP/d.pem" \
+              || "$OSSL" pkcs12 -in "$CERT" -nodes -legacy -passin "pass:$MACOS_CERT_PASSWORD" -out "$RUNNER_TEMP/d.pem" ) \
+              || { echo "::error::MACOS_CERT_P12_BASE64 is not a valid PKCS#12 for MACOS_CERT_PASSWORD"; exit 1; }
+            "$OSSL" pkcs12 -export -legacy -in "$RUNNER_TEMP/d.pem" -out "$CERT" -passout "pass:$MACOS_CERT_PASSWORD" 2>/dev/null \
+              || "$OSSL" pkcs12 -export -in "$RUNNER_TEMP/d.pem" -out "$CERT" -passout "pass:$MACOS_CERT_PASSWORD"
+            rm -f "$RUNNER_TEMP/d.pem"
+            security import "$CERT" -P "$MACOS_CERT_PASSWORD" -A -f pkcs12 \
+              -k "$KEYCHAIN" -T /usr/bin/codesign
+          fi
+          security set-key-partition-list -S apple-tool:,apple:,codesign: \
+            -s -k "$MACOS_KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | sed s/\"//g)
+          security find-identity -v -p codesigning "$KEYCHAIN"
+          rm -f "$CERT"
+
+      - name: Sign, notarize and package DMG
+        env:
+          SIGN: ${{ steps.sign.outputs.enabled }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          TAG: ${{ steps.ver.outputs.tag }}
+        run: |
+          set -euo pipefail
+          brew install create-dmg
+          APP="build/macos/Build/Products/Release/Hue Configurator.app"
+          DMG="hue-configurator-${TAG}.dmg"
+          if [ "$SIGN" = "true" ]; then
+            KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+            IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN" \
+              | awk '/Developer ID Application/ {print $2; exit}')
+            # inner frameworks and dylibs first, with the Hardened Runtime; the app last
+            find "$APP/Contents/Frameworks" \( -name "*.framework" -o -name "*.dylib" \) -print0 \
+              | while IFS= read -r -d '' f; do
+                  codesign --force --options runtime --timestamp --sign "$IDENTITY" "$f"
+                done
+            codesign --force --options runtime --timestamp \
+              --entitlements macos/Runner/Release.entitlements --sign "$IDENTITY" "$APP"
+            codesign --verify --deep --strict --verbose=2 "$APP"
+            P8="$RUNNER_TEMP/asc.p8"; echo -n "$ASC_KEY_P8_BASE64" | base64 --decode > "$P8"
+            ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/app.zip"
+            xcrun notarytool submit "$RUNNER_TEMP/app.zip" \
+              --key "$P8" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" --wait
+            xcrun stapler staple "$APP"
+          fi
+          create-dmg \
+            --volname "Hue Configurator" \
+            --window-size 540 360 \
+            --icon-size 100 \
+            --icon "Hue Configurator.app" 150 185 \
+            --app-drop-link 390 185 \
+            --no-internet-enable \
+            "$DMG" "$APP" \
+          || hdiutil create -volname "Hue Configurator" -srcfolder "$APP" -ov -format UDZO "$DMG"
+          if [ "$SIGN" = "true" ]; then
+            xcrun notarytool submit "$DMG" \
+              --key "$P8" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" --wait
+            xcrun stapler staple "$DMG"
+            rm -f "$P8"
+          fi
+
+      - name: Clean up signing keychain
+        if: always() && steps.sign.outputs.enabled == 'true'
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-macos
+          path: hue-configurator-*.dmg
+          if-no-files-found: error
+
+  release:
+    needs: macos
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create draft GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/hue-configurator-*
+          draft: true
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          body: |
+            ## Download
+
+            - **macOS** (Apple Silicon and Intel): `hue-configurator-*.dmg`, signed with
+              a Developer ID and notarized by Apple. Or with Homebrew:
+              `brew tap syky27/hue-configurator https://github.com/syky27/hue-configurator`
+              then `brew install --cask hue-configurator`.
+
+            Hue Configurator is not a Signify product.

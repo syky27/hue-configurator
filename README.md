@@ -25,7 +25,17 @@ Works with Philips Hue. Hue Configurator is made by its contributors; it is not 
 
 If you use Home Assistant: renaming on the bridge can change names shown in Home Assistant; entity IDs stay the same.
 
-## Run
+## Install (macOS)
+
+```sh
+brew tap syky27/hue-configurator https://github.com/syky27/hue-configurator
+brew trust --cask syky27/hue-configurator/hue-configurator   # one-time: Homebrew asks you to trust third-party taps
+brew install --cask hue-configurator
+```
+
+Or download the signed `.dmg` from [Releases](https://github.com/syky27/hue-configurator/releases). Upgrade with `brew upgrade --cask hue-configurator`.
+
+## Run from source
 
 ```sh
 flutter run -d macos              # pair with your bridge (press its link button)
