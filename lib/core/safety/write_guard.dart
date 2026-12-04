@@ -78,6 +78,39 @@ class GuardedBridge implements Bridge {
     await _inner.delete(type, id);
   }
 
+  @override
+  Future<Map<String, dynamic>> softwareUpdate() => _inner.softwareUpdate();
+
+  /// Blocked: firmware goes only through [installUpdates] and
+  /// [setAutoInstall].
+  @override
+  Future<void> putSoftwareUpdate(Map<String, dynamic> swupdate2) async =>
+      throw WriteBlocked('firmware updates are not started from here');
+
+  /// Firmware writes can't be undone, so they skip ChangeSet and undo. The
+  /// UI calls these only after a confirm dialog. Never in dev mode.
+  void _checkFirmware() {
+    if (!_enabled) throw WriteBlocked('changes are not allowed (read-only)');
+    if (allowList != null) {
+      throw WriteBlocked('firmware updates are disabled in dev mode');
+    }
+  }
+
+  /// Installs every update that is ready, on all devices and the bridge
+  /// (v1 `swupdate2.install`; there is no per-device install we trust).
+  Future<void> installUpdates() async {
+    _checkFirmware();
+    await _inner.putSoftwareUpdate({'install': true});
+  }
+
+  /// Lets the bridge install updates by itself at night (3:00).
+  Future<void> setAutoInstall({required bool on}) async {
+    _checkFirmware();
+    await _inner.putSoftwareUpdate({
+      'autoinstall': {'on': on, 'updatetime': 'T03:00:00'},
+    });
+  }
+
   /// A delete the user confirmed in a dialog. Never allowed in dev mode.
   Future<void> confirmedDelete(String type, String id) async {
     if (!_enabled) throw WriteBlocked('changes are not allowed (read-only)');

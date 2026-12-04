@@ -99,4 +99,73 @@ void main() {
   test('reads pass through while disabled', () async {
     expect((await guard().getAll()).length, 438);
   });
+
+  group('firmware updates', () {
+    test('plain writes to device_software_update stay blocked', () async {
+      final g = guard();
+      await g.enableWrites();
+      await expectLater(
+        g.put('device_software_update', 'any', {
+          'install': {'install_state': 'install'},
+        }),
+        throwsA(isA<WriteBlocked>()),
+      );
+      await expectLater(
+        g.post('device_software_update', {}),
+        throwsA(isA<WriteBlocked>()),
+      );
+      await expectLater(
+        g.putSoftwareUpdate({'install': true}),
+        throwsA(isA<WriteBlocked>()),
+      );
+      expect(fake.writes, isEmpty);
+    });
+
+    test('install and auto-install need writes on', () async {
+      final g = guard();
+      await expectLater(g.installUpdates(), throwsA(isA<WriteBlocked>()));
+      await expectLater(
+        g.setAutoInstall(on: true),
+        throwsA(isA<WriteBlocked>()),
+      );
+      expect(fake.writes, isEmpty);
+    });
+
+    test('never in dev mode', () async {
+      final g = guard(allow: {'config/swupdate2'});
+      await g.enableWrites();
+      await expectLater(g.installUpdates(), throwsA(isA<WriteBlocked>()));
+      await expectLater(
+        g.setAutoInstall(on: true),
+        throwsA(isA<WriteBlocked>()),
+      );
+      expect(fake.writes, isEmpty);
+    });
+
+    test('install all ready updates is one v1 swupdate2 write', () async {
+      final g = guard();
+      await g.enableWrites();
+      await g.installUpdates();
+      expect(fake.writes.single.type, 'config');
+      expect(fake.writes.single.id, 'swupdate2');
+      expect(fake.writes.single.body, {'install': true});
+    });
+
+    test('auto-install at night at 3:00', () async {
+      final g = guard();
+      await g.enableWrites();
+      await g.setAutoInstall(on: true);
+      expect(fake.writes.single.body, {
+        'autoinstall': {'on': true, 'updatetime': 'T03:00:00'},
+      });
+      expect((await g.softwareUpdate())['autoinstall'], {
+        'on': true,
+        'updatetime': 'T03:00:00',
+      });
+    });
+
+    test('reading the update settings needs no writes', () async {
+      expect((await guard().softwareUpdate())['state'], 'noupdates');
+    });
+  });
 }

@@ -20,7 +20,16 @@ class _DevicesScreenState extends State<DevicesScreen> {
   bool _problemsFirst = true;
   String _query = '';
   String? _selected;
+  Future<Map<String, dynamic>>? _sw;
   AppState get s => widget.state;
+
+  static const _updateLabels = {
+    'update_pending': 'Downloading',
+    'ready_to_install': 'Ready',
+    'installing': 'Installing',
+    'update_available': 'Available',
+    'install_failed': 'Failed',
+  };
 
   bool _connIssue(DeviceRow d) =>
       d.connection != null && d.connection != 'connected';
@@ -128,18 +137,20 @@ class _DevicesScreenState extends State<DevicesScreen> {
             ),
           ),
         ),
-        if (sel != null)
+        if (sel != null || _filter == _Filter.updates)
           Container(
             width: 360,
             margin: const EdgeInsets.fromLTRB(0, 20, 28, 20),
-            child: SidePanel(child: _details(sel, h)),
+            child: SidePanel(
+              child: sel != null ? _details(sel, h) : _updates(all),
+            ),
           ),
       ],
     );
   }
 
   Widget _table(List<DeviceRow> rows) {
-    const w = [null, 170.0, 130.0, 90.0, 130.0, 150.0];
+    const w = [null, 170.0, 130.0, 90.0, 130.0, 190.0];
     Widget cell(int i, Widget c) =>
         w[i] == null ? Expanded(child: c) : SizedBox(width: w[i], child: c);
     return Column(
@@ -238,7 +249,9 @@ class _DevicesScreenState extends State<DevicesScreen> {
                         cell(
                           5,
                           Text(
-                            '${d.firmware}${d.hasUpdate ? ' · update' : ''}',
+                            d.hasUpdate
+                                ? '${d.firmware} → ${_updateLabels[d.updateState] ?? d.updateState}'
+                                : d.firmware,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(color: C.secondary),
                           ),
@@ -305,8 +318,9 @@ class _DevicesScreenState extends State<DevicesScreen> {
           ),
         if (lowBattery) Text('Battery at ${d.battery} %. Replace it soon.'),
         if (d.hasUpdate)
-          const Text(
-            'A firmware update is available. Start it from the Hue app.',
+          Text(
+            'Firmware update: ${(_updateLabels[d.updateState] ?? d.updateState!).toLowerCase()}. '
+            'Install it from the Updates list.',
           ),
         const SizedBox(height: 14),
         Wrap(
@@ -348,6 +362,156 @@ class _DevicesScreenState extends State<DevicesScreen> {
         ],
       ],
     );
+  }
+
+  /// Firmware updates go straight to the bridge, not through pending
+  /// changes or undo: they can't be undone.
+  Widget _updates(List<DeviceRow> all) {
+    final ready = all.where((d) => d.updateState == 'ready_to_install').length;
+    final bridge = all.where((d) => d.isBridge).firstOrNull;
+    final b = s.bridge;
+    final canWrite = b.writesEnabled && !b.devMode;
+    _sw ??= b.softwareUpdate();
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        const Text(
+          'INSTALL UPDATES',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            letterSpacing: .5,
+            color: C.secondary,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          '$ready ready to install',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const SizedBox(height: 10),
+        const Text(
+          'Each light goes dark for about a minute while it restarts. They update one at a time, not all at once.',
+          style: TextStyle(height: 1.5),
+        ),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: C.warnBg,
+            border: Border.all(color: C.warnBorder),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: const Text(
+            'Updates can’t be undone. A light that loses power mid-update finishes when it comes back. '
+            'They go to the bridge straight away, not to pending changes or undo.',
+            style: TextStyle(height: 1.5),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton(
+            onPressed: canWrite && ready > 0 ? () => _install(ready) : null,
+            child: Text(
+              'Install all $ready ready update${ready == 1 ? '' : 's'} now',
+            ),
+          ),
+        ),
+        FutureBuilder<Map<String, dynamic>>(
+          future: _sw,
+          builder: (_, snap) {
+            final auto = snap.data?['autoinstall'] as Map?;
+            if (auto == null) return const SizedBox();
+            final at = '${auto['updatetime'] ?? ''}'.replaceFirst('T', '');
+            return SwitchListTile(
+              key: const ValueKey('auto-install'),
+              contentPadding: EdgeInsets.zero,
+              value: auto['on'] == true,
+              title: const Text(
+                'Let the bridge install updates automatically at night (3:00)',
+              ),
+              subtitle: auto['on'] == true && at != '03:00:00'
+                  ? Text('Now on, at ${at.substring(0, 5)}')
+                  : null,
+              onChanged: canWrite ? _autoInstall : null,
+            );
+          },
+        ),
+        if (!b.writesEnabled)
+          const Text(
+            'Allow changes first (top right).',
+            style: TextStyle(fontSize: 12, color: C.secondary),
+          )
+        else if (b.devMode)
+          const Text(
+            'Firmware updates are off in dev mode.',
+            style: TextStyle(fontSize: 12, color: C.secondary),
+          ),
+        if (bridge != null) ...[
+          const Divider(height: 32, color: C.rowBorder),
+          Text(
+            'Bridge ${bridge.firmware}',
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          FutureBuilder<Map<String, dynamic>>(
+            future: _sw,
+            builder: (_, snap) {
+              final st = snap.data?['bridge']?['state'] as String?;
+              return Text(switch (st) {
+                null => '',
+                'noupdates' => 'Up to date.',
+                'transferring' => 'Downloading an update.',
+                'installing' => 'Installing an update.',
+                _ =>
+                  'Update ready. Installs after the devices. The bridge is offline for about 5 minutes; lights and switches keep working.',
+              }, style: const TextStyle(fontSize: 12, color: C.secondary));
+            },
+          ),
+        ],
+      ],
+    );
+  }
+
+  Future<void> _install(int n) async {
+    final ok = await confirm(
+      context,
+      title: 'Install $n update${n == 1 ? '' : 's'} now?',
+      body:
+          'Updates can’t be undone. Each light goes dark for about a minute while it restarts; '
+          'they update one at a time. The bridge installs every update that is ready. '
+          'This is not a pending change and Undo can’t take it back.',
+      action: 'Install now',
+      danger: true,
+    );
+    if (!ok || !mounted) return;
+    try {
+      await s.bridge.installUpdates();
+      if (mounted) toast(context, 'The bridge is installing $n updates.');
+    } catch (e) {
+      if (mounted) toast(context, '$e');
+    }
+    if (mounted) setState(() => _sw = null);
+  }
+
+  Future<void> _autoInstall(bool on) async {
+    if (on &&
+        !await confirm(
+          context,
+          title: 'Install updates at night?',
+          body:
+              'The bridge then installs updates by itself at 3:00. Updates can’t be undone, '
+              'and each light goes dark for about a minute while it restarts.',
+          action: 'Turn on',
+        )) {
+      return;
+    }
+    try {
+      await s.bridge.setAutoInstall(on: on);
+    } catch (e) {
+      if (mounted) toast(context, '$e');
+    }
+    if (mounted) setState(() => _sw = null);
   }
 
   Future<void> _rename(DeviceRow d, Home h) async {

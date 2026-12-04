@@ -11,6 +11,15 @@ abstract class Bridge {
   /// Bridge events, each list holding the `data` entries of one event with
   /// `_event` set to `update`, `add` or `delete`.
   Stream<List<Map<String, dynamic>>> events();
+
+  /// The bridge's firmware update settings: `swupdate2` of the v1
+  /// `/api/<key>/config` (`state`, `autoinstall`, `bridge`).
+  Future<Map<String, dynamic>> softwareUpdate();
+
+  /// Writes `swupdate2` of the v1 config. Firmware updates can't be undone:
+  /// only [GuardedBridge.installUpdates] and [GuardedBridge.setAutoInstall]
+  /// call this.
+  Future<void> putSoftwareUpdate(Map<String, dynamic> swupdate2);
 }
 
 class BridgeError implements Exception {

@@ -30,4 +30,15 @@ void main() {
     };
     expect(realErrors(res), ['invalid value for color.xy']);
   });
+
+  test('a v1 error is an error', () {
+    final res = {
+      'error': {
+        'type': 1,
+        'address': '/config/swupdate2',
+        'description': 'unauthorized user',
+      },
+    };
+    expect(realErrors(res), ['unauthorized user']);
+  });
 }

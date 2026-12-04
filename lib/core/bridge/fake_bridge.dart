@@ -119,6 +119,26 @@ class FakeBridge implements Bridge {
   @override
   Stream<List<Map<String, dynamic>>> events() => _events.stream;
 
+  /// The v1 `swupdate2` config; writes are recorded as `config/swupdate2`.
+  final Map<String, dynamic> swupdate2 = {
+    'state': 'noupdates',
+    'autoinstall': {'on': false, 'updatetime': 'T14:00:00'},
+    'bridge': {'state': 'noupdates'},
+  };
+
+  @override
+  Future<Map<String, dynamic>> softwareUpdate() async {
+    _reachable();
+    return jsonCopy(swupdate2);
+  }
+
+  @override
+  Future<void> putSoftwareUpdate(Map<String, dynamic> body) async {
+    _reachable();
+    _write('PUT', 'config', 'swupdate2', body);
+    deepMerge(swupdate2, jsonCopy(body));
+  }
+
   static final _rnd = Random();
   static String _uuid() {
     String h(int n) =>

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dart_hue/domain/repos/hue_http_repo.dart';
+import 'package:dart_hue/domain/services/hue_http_client.dart';
 
 import 'bridge.dart';
 import 'bridge_config.dart';
@@ -11,7 +12,8 @@ import 'sse.dart';
 /// Bridge errors that mean the request failed. "may not have effect" is the
 /// bridge accepting a command for a light it cannot reach right now: a warning.
 List<String> realErrors(Map<String, dynamic> res) => [
-  for (final e in res['errors'] as List? ?? const [])
+  // v2 answers {errors: [...]}, v1 [{error: {...}}] (we see the first item)
+  for (final e in [...?res['errors'] as List?, ?res['error']])
     if (!'${e['description']}'.contains('may not have effect'))
       '${e['description']}',
 ];
@@ -114,6 +116,34 @@ class LocalBridge implements Bridge {
       pathToResource: '$type/$id',
       token: null,
     ),
+  );
+
+  /// Firmware settings live only in the v1 API. Same TLS handling and
+  /// timeout as the v2 calls (dart_hue's client), never the cloud.
+  String get _v1Config => 'https://${config.ip}/api/${config.appKey}/config';
+
+  @override
+  Future<Map<String, dynamic>> softwareUpdate() async {
+    final res = await _call(
+      'GET config',
+      () => HueHttpClient.get(
+        url: _v1Config,
+        applicationKey: config.appKey,
+        token: null,
+      ).timeout(HueHttpRepo.localTimeout),
+    );
+    return (res['swupdate2'] as Map?)?.cast<String, dynamic>() ?? {};
+  }
+
+  @override
+  Future<void> putSoftwareUpdate(Map<String, dynamic> swupdate2) => _call(
+    'PUT config swupdate2',
+    () => HueHttpClient.put(
+      url: _v1Config,
+      applicationKey: config.appKey,
+      token: null,
+      body: jsonEncode({'swupdate2': swupdate2}),
+    ).timeout(HueHttpRepo.localTimeout),
   );
 
   /// The bridge's live event stream; reconnects 5 s after a drop.
