@@ -103,11 +103,12 @@ class GuardedBridge implements Bridge {
     await _inner.putSoftwareUpdate({'install': true});
   }
 
-  /// Lets the bridge install updates by itself at night (3:00).
+  /// Lets the bridge install updates by itself at night (3:00). Turning it
+  /// off leaves the bridge's own install time alone.
   Future<void> setAutoInstall({required bool on}) async {
     _checkFirmware();
     await _inner.putSoftwareUpdate({
-      'autoinstall': {'on': on, 'updatetime': 'T03:00:00'},
+      'autoinstall': {'on': on, if (on) 'updatetime': 'T03:00:00'},
     });
   }
 

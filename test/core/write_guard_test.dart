@@ -164,6 +164,15 @@ void main() {
       });
     });
 
+    test('turning auto-install off keeps the bridge\'s install time', () async {
+      final g = guard();
+      await g.enableWrites();
+      await g.setAutoInstall(on: false);
+      expect(fake.writes.single.body, {
+        'autoinstall': {'on': false},
+      });
+    });
+
     test('reading the update settings needs no writes', () async {
       expect((await guard().softwareUpdate())['state'], 'noupdates');
     });
