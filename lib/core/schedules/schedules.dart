@@ -4,8 +4,10 @@ import '../home/home.dart';
 /// Schedules: `behavior_instance`s of the built-in automation scripts.
 ///
 /// The scripts only name their schema (`$ref: basic_wake_up_config.json#`),
-/// so the configuration shapes below come from public sources. All bodies
-/// built here are **untested on a real bridge**.
+/// so the configuration shapes below come from public sources. A real bridge
+/// accepted a new wake up and a new timer (switched off) as built here and
+/// read back the same (2026-12-04); running them is untested. It reports
+/// `status: running` even for a schedule that is switched off.
 ///
 /// Wake up ("Basic wake up routine"), seen in a real bridge dump
 /// (github.com/hendriksen-mark/diyhue_test_files, resource.json):
@@ -231,7 +233,7 @@ Schedule? newSchedule(Home h, ScheduleKind k) {
   );
 }
 
-/// POST body for `s` (untested on a real bridge).
+/// POST body for `s` (accepted by a real bridge for wake up and timer).
 Map<String, dynamic> scheduleBody(Schedule s, Home h) {
   final c = jsonCopy(s.configuration);
   final where = [

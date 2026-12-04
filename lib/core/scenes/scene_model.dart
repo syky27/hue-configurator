@@ -112,7 +112,8 @@ int xyToMirek(double x, double y) {
 /// warmth; a brightness-only light gets just on and brightness.
 ///
 /// The `gradient: {points: [{color: {xy}}], mode}` part follows the CLIP v2
-/// docs; no fixture scene has one, so it is untested on a real bridge.
+/// docs; a real bridge stored 3 points with `interpolated_palette` as sent
+/// (2026-12-04). A scene must have an action for every light of its group.
 Map<String, dynamic> actionFor(LightCaps caps, LightSetting s) {
   if (!s.on) {
     return {
@@ -231,8 +232,8 @@ Map<String, LightSetting> settingsFromScene(Map<String, dynamic> scene) => {
 
 /// Scene body fields for moving colours. Off writes only `auto_dynamic:
 /// false`, so a palette set in the Hue app stays. The palette shape matches
-/// the fixture's scenes; writing `auto_dynamic: true` is untested on a real
-/// bridge.
+/// the fixture's scenes; a real bridge accepted `auto_dynamic: true` with a
+/// 4-colour palette and speed (2026-12-04); seeing it move is untested.
 Map<String, dynamic> dynamicBody({
   required bool on,
   required List<XY> palette,
