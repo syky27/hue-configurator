@@ -37,3 +37,7 @@ app.*.map.json
 # Local work
 .superpowers/
 tool/shots/
+
+# Bridge keys and backups (see README)
+bridge.json
+backups/

@@ -4,10 +4,13 @@ A desktop setup tool that works with Philips Hue.
 
 An open-source desktop app (macOS, Windows, Linux) for **setting up** a Philips Hue home quickly from a computer:
 
-- **Lights & rooms:** rename lights inline, rename many in sequence, move lights between rooms and zones in bulk.
-- **Switches:** every switch and tap dial program in one table. Copy a program and paste it onto other switches; target rooms and scenes are matched for you. Edit one button, or set one button on many switches at once.
-- **Motion:** MotionAware areas: on/off, sensitivity, detection style, and what happens on motion by time of day. Copy a motion program to another area.
-- **Devices:** all devices with connection, battery and firmware state, problems first.
+- **Lights & rooms:** rename lights inline or many in sequence, move lights, switches and sensors between rooms, create, rename and delete rooms and zones.
+- **Scenes:** start from a built-in gallery or copy a scene's look from another room, then edit colours, whites, gradients and moving colours.
+- **Switches:** every switch, tap dial, dimmer and smart button program in one table. Copy a whole program or one button and paste it onto other switches; rooms and scenes are matched for you. Set wall switch modules to rocker or push button, and dim while a push button is held.
+- **Motion:** MotionAware areas and battery motion sensors: sensitivity, darkness threshold, and what happens on motion by time of day. Copy a motion program to another sensor.
+- **Schedules:** wake up, go to sleep and timers.
+- **Devices:** connection, battery and firmware state, problems first, and firmware updates.
+- **Settings:** several bridges, backups, compare two backups or a backup with now, restore what you pick.
 
 Works with Philips Hue. Hue Configurator is made by its contributors; it is not a Signify app, product or service and is not affiliated with or endorsed by Signify. Philips Hue is a trademark of Signify.
 
