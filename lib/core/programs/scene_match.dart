@@ -1,4 +1,5 @@
 import '../home/home.dart';
+import '../scenes/scene_model.dart';
 
 class SceneMatch {
   SceneMatch(this.mapped, this.unmatched);
@@ -59,4 +60,29 @@ Object? replaceScenes(Object? v, Map<String, String> map) {
   }
   if (v is List) return v.map((x) => replaceScenes(x, map)).toList();
   return v;
+}
+
+/// POST body for a copy of scene `sceneId` in `groupId`: same name, and the
+/// source lights' settings dealt out in turn to the group's lights, fitted
+/// to what each light can show.
+// shortcut: palette, speed and dynamics are not copied; copy them when scene
+// extras need to survive a paste.
+Map<String, dynamic> copySceneBody(String sceneId, String groupId, Home h) {
+  final settings = settingsFromScene(h.byId(sceneId)!).values.toList();
+  final group = h.byId(groupId)!;
+  final lights = h.lightIdsIn(group);
+  return sceneBody(
+    name: h.nameOf(sceneId),
+    groupId: groupId,
+    groupType: group['type'] as String,
+    actions: {
+      for (var i = 0; i < lights.length; i++)
+        lights[i]: actionFor(
+          LightCaps.of(h.byId(lights[i])!),
+          settings.isEmpty
+              ? const LightSetting(on: true, brightness: 100)
+              : settings[i % settings.length],
+        ),
+    },
+  );
 }

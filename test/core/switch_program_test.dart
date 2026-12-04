@@ -249,7 +249,7 @@ void main() {
             'Hue wall switch module',
           ),
     )) {
-      d['product_data']['product_name'] = 'Hue dimmer switch';
+      d['product_data']['product_name'] = 'Hue tap switch';
     }
     final h2 = Home(rs);
     final r = pasteProgram(

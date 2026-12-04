@@ -1,10 +1,118 @@
 import '../bridge/bridge.dart';
+import '../changes/change_set.dart';
 import '../home/home.dart';
 import 'event_spec.dart';
 import 'scene_match.dart';
 
+/// A switch model this app can edit, keyed by product name in [switchModels].
+class SwitchModel {
+  const SwitchModel(
+    this.chip,
+    this.columns, {
+    this.dims = false,
+    this.tested = true,
+  });
+
+  /// Short name for the filter chips.
+  final String chip;
+
+  /// Table columns. Button models map them to buttons by `control_id` order.
+  final List<String> columns;
+
+  /// Has dimming buttons, so Brighter / Dimmer are offered.
+  final bool dims;
+
+  /// False: the program format is the one the other models use, untested on
+  /// a real bridge with this model.
+  final bool tested;
+}
+
+const switchModels = {
+  // RDM001, RDM004
+  'Hue wall switch module': SwitchModel('Wall module', [
+    'Rocker 1',
+    'Rocker 2',
+  ]),
+  // RDM002
+  'Hue tap dial switch': SwitchModel('Tap dial', [
+    'Button 1',
+    'Button 2',
+    'Button 3',
+    'Button 4',
+    'Dial',
+  ]),
+  // RWL020, RWL021, RWL022. Untested on a real bridge.
+  'Hue dimmer switch': SwitchModel(
+    'Dimmer',
+    ['On', 'Brighter', 'Dimmer', 'Off / Hue'],
+    dims: true,
+    tested: false,
+  ),
+  // ROM001, RDM003: one button, shown as its press, hold and time slots.
+  // Untested on a real bridge.
+  'Hue smart button': SwitchModel(
+    'Smart button',
+    ['Press', 'Hold', 'Time of day'],
+    dims: true,
+    tested: false,
+  ),
+};
+
 /// Switch models this app can edit; others are shown read-only.
-const editableModels = {'Hue wall switch module', 'Hue tap dial switch'};
+final editableModels = switchModels.keys.toSet();
+
+const _lastOnSlot = {
+  'actions': [
+    {'action': 'last_on'},
+  ],
+  'start_time': {'hour': 0, 'minute': 0},
+};
+
+/// The Hue app's usual programs by button `control_id`, for a switch that has
+/// none yet. Untested on a real bridge.
+const _defaultButtons = <String, Map<int, Map<String, dynamic>>>{
+  'Hue dimmer switch': {
+    1: {
+      'on_short_release': {
+        'time_based_extended': {
+          'slots': [_lastOnSlot],
+          'with_off': {'enabled': false},
+        },
+      },
+    },
+    2: {
+      'on_short_release': {'action': 'dim_up'},
+      'on_repeat': {'action': 'dim_up'},
+    },
+    3: {
+      'on_short_release': {'action': 'dim_down'},
+      'on_repeat': {'action': 'dim_down'},
+    },
+    4: {
+      'on_short_release': {'action': 'all_off'},
+    },
+  },
+  'Hue smart button': {
+    1: {
+      'on_short_release': {
+        'time_based_extended': {
+          'slots': [_lastOnSlot],
+          'with_off': {'enabled': true},
+        },
+      },
+      // shortcut: the Hue app dims up and down in turn; the action name for
+      // that is unknown, so a hold dims up.
+      'on_repeat': {'action': 'dim_up'},
+    },
+  },
+};
+
+bool _isDim(Object? v) =>
+    v is Map && (v['action'] == 'dim_up' || v['action'] == 'dim_down');
+
+/// What holding the button does: `on_long_press` (once) or `on_repeat`
+/// (keeps going while held, used for dimming).
+Object? holdValue(Map? entry) => entry?['on_long_press'] ?? entry?['on_repeat'];
 
 /// One column of the switch table: a button (or the dial) with what a press
 /// and a hold (dial: turning to minimum) do.
@@ -14,8 +122,9 @@ class ButtonColumn {
     this.resourceId,
     this.press,
     this.hold,
-    this.editable,
-  );
+    this.editable, {
+    this.holdPrefix = 'Hold: ',
+  });
   final String label;
   final String resourceId;
   final String? press;
@@ -23,6 +132,9 @@ class ButtonColumn {
 
   /// False when an event uses an action this app does not understand.
   final bool editable;
+
+  /// Put before [hold] in the cell.
+  final String holdPrefix;
 }
 
 const knownKinds = {
@@ -40,6 +152,7 @@ const _actionNames = {
   'do_nothing': 'Nothing',
   'last_on': 'Last state',
   'dim_up': 'Brighter',
+  'dim_down': 'Dimmer',
 };
 
 String? accessoriesScriptId(Home h) {
@@ -93,22 +206,26 @@ List<ButtonColumn> columnsFor(SwitchRow s, Home h) {
   final buttons = (cfg?['buttons'] as Map?) ?? const {};
   final out = <ButtonColumn>[];
   final controls = s.buttonIds.keys.toList()..sort();
+  final labels = switchModels[s.model]?.columns ?? const [];
   for (final c in controls) {
     final id = s.buttonIds[c]!;
     final e = (buttons[id] as Map?) ?? const {};
     final t = _target(e, h);
-    final hasPress = e['on_short_release'] != null,
-        hasHold = e['on_long_press'] != null;
-    final press = hasPress ? summarize(e['on_short_release'], t, h) : null;
-    final hold = hasHold ? summarize(e['on_long_press'], t, h) : null;
+    final pressV = e['on_short_release'], holdV = holdValue(e);
+    String? text(Object? v) =>
+        v == null ? null : summarize(v, t, h) ?? 'Set in the Hue app';
+    final editable =
+        specFromValue(pressV, h) != null && specFromValue(holdV, h) != null;
+    if (s.model == 'Hue smart button') {
+      return [..._smartButton(id, pressV, holdV, t, h, editable, text)];
+    }
     out.add(
       ButtonColumn(
-        s.model.contains('wall switch') ? 'Rocker $c' : 'Button $c',
+        labels.elementAtOrNull(c - 1) ?? 'Button $c',
         id,
-        hasPress ? press ?? 'Set in the Hue app' : null,
-        hasHold ? hold ?? 'Set in the Hue app' : null,
-        (!hasPress || specFromValue(e['on_short_release'], h) != null) &&
-            (!hasHold || specFromValue(e['on_long_press'], h) != null),
+        text(pressV),
+        text(holdV),
+        editable,
       ),
     );
   }
@@ -128,10 +245,61 @@ List<ButtonColumn> columnsFor(SwitchRow s, Home h) {
         on,
         off == null ? null : 'At minimum: ${off.toLowerCase()}',
         e['on_dim_on'] == null || on != null,
+        holdPrefix: '',
       ),
     );
   }
   return out;
+}
+
+/// A smart button's one button as three columns: what a press does, what
+/// holding does, and the press's scenes by time of day.
+Iterable<ButtonColumn> _smartButton(
+  String id,
+  Object? press,
+  Object? hold,
+  String target,
+  Home h,
+  bool editable,
+  String? Function(Object?) text,
+) sync* {
+  final timed = press is Map
+      ? (press['time_based_extended'] ?? press['time_based']) as Map?
+      : null;
+  String withTarget(String x) => target.isEmpty ? x : '$x · $target';
+  yield ButtonColumn(
+    'Press',
+    id,
+    timed == null
+        ? text(press)
+        : withTarget(timed['with_off']?['enabled'] == true ? 'On / off' : 'On'),
+    null,
+    editable,
+  );
+  yield ButtonColumn('Hold', id, text(hold), null, editable);
+  String two(Object? n) => '${n ?? 0}'.padLeft(2, '0');
+  final slots = [
+    for (final s in timed?['slots'] as List? ?? const [])
+      () {
+        final a = (s['actions'] as List?)?.firstOrNull?['action'];
+        final scene = a is Map && a['recall'] != null
+            ? h.nameOf(a['recall']['rid'] as String)
+            : 'Last state';
+        return '${two(s['start_time']?['hour'])}:${two(s['start_time']?['minute'])} $scene';
+      }(),
+  ];
+  yield ButtonColumn(
+    'Time of day',
+    id,
+    press == null
+        ? null
+        : slots.length > 1
+        ? slots.first
+        : 'Same all day',
+    slots.length > 1 ? slots.skip(1).join(' · ') : null,
+    editable,
+    holdPrefix: '',
+  );
 }
 
 class PasteResult {
@@ -141,12 +309,26 @@ class PasteResult {
     this.matchedScenes = const {},
     this.incompatibleReason,
     this.createsProgram = false,
+    this.missingScenes = const [],
+    this.newScenes = const [],
+    this.skipEmptiesButton = false,
   });
   final Map<String, dynamic> configuration;
   final List<String> unmatchedScenes;
   final Map<String, String> matchedScenes;
   final String? incompatibleReason;
   final bool createsProgram;
+
+  /// Source scene ids with no same-named scene in the target group (even if
+  /// an override or a new scene fills them). These need a decision.
+  final List<String> missingScenes;
+
+  /// Scenes to create first (with `createMissing`); the configuration refers
+  /// to them by [WriteScene.ref].
+  final List<WriteScene> newScenes;
+
+  /// Skipping the missing scenes would leave a button action with no scene.
+  final bool skipEmptiesButton;
 }
 
 String modeLabel(String? mode) => switch (mode) {
@@ -157,23 +339,40 @@ String modeLabel(String? mode) => switch (mode) {
   _ => mode ?? 'unknown mode',
 };
 
-/// Skeleton configuration for a switch that has no program yet.
+/// Skeleton configuration for a switch that has no program yet, with the
+/// model's usual button actions aimed at its room.
 Map<String, dynamic> emptyConfiguration(SwitchRow s, Home h) => {
   'device': {'rid': s.deviceId, 'rtype': 'device'},
   'model_id': h.byId(s.deviceId)?['product_data']?['model_id'],
-  'buttons': <String, dynamic>{},
+  'buttons': <String, dynamic>{
+    for (final e in (_defaultButtons[s.model] ?? const {}).entries)
+      if (s.buttonIds[e.key] case final String id)
+        id: {
+          ...jsonCopy(e.value),
+          if (s.roomId != null)
+            'where': [
+              {
+                'group': {'rid': s.roomId, 'rtype': 'room'},
+              },
+            ],
+        },
+  },
   if (s.rotaryId != null) 'rotaries': <String, dynamic>{},
 };
 
 /// The source switch's program rewritten for `target`. With
 /// `retargetGroupId`, actions aimed at the source switch's room are aimed at
 /// that group instead and their scenes are matched by name there.
+/// A scene with no match and no override is dropped from its action (an
+/// action left with no scene is removed), or with `createMissing` copied into
+/// the group as a new scene.
 PasteResult pasteProgram({
   required SwitchRow source,
   required SwitchRow target,
   required Home h,
   String? retargetGroupId,
   Map<String, String> sceneOverrides = const {},
+  bool createMissing = false,
 }) {
   final src = source.programId == null
       ? null
@@ -245,21 +444,50 @@ PasteResult pasteProgram({
   if (cfg['rotaries'] != null) cfg['rotaries'] = remap(cfg['rotaries'] as Map);
 
   var match = SceneMatch(const {}, const []);
+  var missing = const <String>[];
   if (scenesToMap.isNotEmpty) {
+    missing = matchScenes(scenesToMap, retargetGroupId!, h).unmatched;
     match = matchScenes(
       scenesToMap,
-      retargetGroupId!,
+      retargetGroupId,
       h,
       overrides: sceneOverrides,
     );
   }
+  final newScenes = <WriteScene>[];
+  final refs = <String, String>{};
+  if (createMissing) {
+    for (final id in match.unmatched) {
+      final ref = refs[id] = newSceneRef(id, retargetGroupId!);
+      final name = h.nameOf(id);
+      newScenes.add(
+        WriteScene(
+          null,
+          copySceneBody(id, retargetGroupId, h),
+          name: name,
+          ref: ref,
+          summary: 'New scene “$name” in ${h.nameOf(retargetGroupId)}',
+        ),
+      );
+    }
+  }
+  var empties = false;
   for (final part in ['buttons', 'rotaries']) {
     final m = cfg[part] as Map?;
     if (m == null) continue;
     for (final k in m.keys.toList()) {
       final entry = m[k] as Map<String, dynamic>;
-      if (entry.remove('_retarget') == true && match.mapped.isNotEmpty) {
-        m[k] = replaceScenes(entry, match.mapped);
+      if (entry.remove('_retarget') != true) continue;
+      final mapped =
+          replaceScenes(entry, {...match.mapped, ...refs})
+              as Map<String, dynamic>;
+      final dropped = dropScenes(mapped, match.unmatched.toSet());
+      empties |= dropped.emptied;
+      final next = createMissing ? mapped : dropped.entry;
+      if (next.keys.every((x) => x == 'where')) {
+        m.remove(k);
+      } else {
+        m[k] = next;
       }
     }
   }
@@ -268,7 +496,49 @@ PasteResult pasteProgram({
     unmatchedScenes: match.unmatched,
     matchedScenes: match.mapped,
     createsProgram: target.programId == null,
+    missingScenes: missing,
+    newScenes: newScenes,
+    skipEmptiesButton: empties,
   );
+}
+
+/// Placeholder id of the copy of `sceneId` to be created in `groupId`; the
+/// same for every switch pasted into that group.
+String newSceneRef(String sceneId, String groupId) =>
+    '${pendingRefPrefix}scene:$sceneId:$groupId';
+
+/// A button entry without the actions (time slots, cycle steps, recalls)
+/// that use `sceneIds`. An event left with no action is removed; `emptied`
+/// tells whether that happened.
+({Map<String, dynamic> entry, bool emptied}) dropScenes(
+  Map<String, dynamic> entry,
+  Set<String> sceneIds,
+) {
+  Object? drop(Object? v) => v is List
+      ? [
+          for (final x in v)
+            if (!sceneIdsIn(x).any(sceneIds.contains)) drop(x),
+        ]
+      : v is Map
+      ? {for (final e in v.entries) e.key as String: drop(e.value)}
+      : v;
+  final out = <String, dynamic>{};
+  var emptied = false;
+  for (final e in entry.entries) {
+    if (e.key == 'where' || !sceneIdsIn(e.value).any(sceneIds.contains)) {
+      out[e.key] = e.value;
+      continue;
+    }
+    final v = drop(e.value) as Map;
+    final inner = v.values.firstOrNull;
+    final list = inner is List ? inner : (inner?['slots'] ?? inner?['actions']);
+    if (list is List && list.isEmpty) {
+      emptied = true;
+    } else {
+      out[e.key] = v;
+    }
+  }
+  return (entry: out, emptied: emptied);
 }
 
 /// A copy of `configuration` with one event of one button (or rotary) set.
@@ -287,6 +557,12 @@ Map<String, dynamic> setEvent(
       : 'buttons';
   final entries = (cfg[part] ??= <String, dynamic>{}) as Map;
   final entry = (entries[resourceId] ??= <String, dynamic>{}) as Map;
+  if (event == 'on_long_press' || event == 'on_repeat') {
+    // one hold action: dimming repeats while held, anything else fires once
+    entry.remove('on_long_press');
+    entry.remove('on_repeat');
+    event = _isDim(value) ? 'on_repeat' : 'on_long_press';
+  }
   if (value == null) {
     entry.remove(event);
   } else {

@@ -24,17 +24,51 @@ class PastePanel extends StatefulWidget {
   State<PastePanel> createState() => _PastePanelState();
 }
 
+/// What to do about scenes the target room does not have.
+enum _Missing { skip, create, use }
+
 class _PastePanelState extends State<PastePanel> {
   final _sameAsSource = <String, bool>{};
-  final _overrides = <String, Map<String, String>>{};
+  final _missing = <String, _Missing>{};
 
-  PasteResult _result(SwitchRow t, Home h) => pasteProgram(
-    source: widget.source,
-    target: t,
-    h: h,
-    retargetGroupId: (_sameAsSource[t.deviceId] ?? false) ? null : t.roomId,
-    sceneOverrides: _overrides[t.deviceId] ?? const {},
-  );
+  /// Scene picked for "Use" per target.
+  final _use = <String, String>{};
+  bool _sameChoice = false;
+
+  PasteResult _result(SwitchRow t, Home h) {
+    PasteResult paste({
+      Map<String, String> overrides = const {},
+      bool create = false,
+    }) => pasteProgram(
+      source: widget.source,
+      target: t,
+      h: h,
+      retargetGroupId: (_sameAsSource[t.deviceId] ?? false) ? null : t.roomId,
+      sceneOverrides: overrides,
+      createMissing: create,
+    );
+    final r = paste();
+    return switch (_missing[t.deviceId]) {
+      _Missing.create => paste(create: true),
+      _Missing.use => paste(
+        overrides: {
+          for (final u in r.missingScenes)
+            u: _use[t.deviceId] ?? h.scenesIn(t.roomId!).first['id'] as String,
+        },
+      ),
+      _ => r,
+    };
+  }
+
+  void _choose(SwitchRow t, _Missing m) => setState(() {
+    _missing[t.deviceId] = m;
+    // a scene to use belongs to one room, so only skip and create are shared
+    if (_sameChoice && m != _Missing.use) {
+      for (final o in widget.targets) {
+        _missing[o.deviceId] = m;
+      }
+    }
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -44,9 +78,10 @@ class _PastePanelState extends State<PastePanel> {
     final ok = widget.targets
         .where((t) => results[t.deviceId]!.incompatibleReason == null)
         .toList();
-    final ready =
-        ok.isNotEmpty &&
-        ok.every((t) => results[t.deviceId]!.unmatchedScenes.isEmpty);
+    final ready = ok.isNotEmpty;
+    final deciding = ok.where(
+      (t) => results[t.deviceId]!.missingScenes.isNotEmpty,
+    );
     final scriptId = accessoriesScriptId(h);
     final n = widget.targets.length;
 
@@ -92,6 +127,18 @@ class _PastePanelState extends State<PastePanel> {
               'Skipped ${t.name}: ${results[t.deviceId]!.incompatibleReason}.',
             ),
           ),
+        if (deciding.isNotEmpty)
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: _sameChoice,
+            onChanged: (v) {
+              setState(() => _sameChoice = v ?? false);
+              final first = _missing[deciding.first.deviceId];
+              if (_sameChoice && first != null) _choose(deciding.first, first);
+            },
+            title: const Text('Use the same choice for every switch'),
+          ),
         const SizedBox(height: 8),
         Row(
           children: [
@@ -105,7 +152,16 @@ class _PastePanelState extends State<PastePanel> {
                 onPressed: !ready || scriptId == null
                     ? null
                     : () {
+                        final pending = widget.state.changes.pending;
                         for (final t in ok) {
+                          for (final w in results[t.deviceId]!.newScenes) {
+                            // two switches in one room share the new scene
+                            if (!pending.any(
+                              (c) => c is WriteScene && c.ref == w.ref,
+                            )) {
+                              widget.state.addChange(w);
+                            }
+                          }
                           widget.state.addChange(
                             WriteProgram(
                               t.programId,
@@ -140,12 +196,27 @@ class _PastePanelState extends State<PastePanel> {
         !same && t.roomId != widget.source.roomId && t.roomId != null;
     final room = t.roomId == null ? 'no room' : h.nameOf(t.roomId!);
     final total = r.matchedScenes.length + r.unmatchedScenes.length;
+    final found = r.matchedScenes.keys.where(
+      (k) => !r.missingScenes.contains(k),
+    );
     return Panel(
       padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(t.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  t.name,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+              r.missingScenes.isEmpty
+                  ? const Pill('Ready', fg: C.ok, bg: C.okBg)
+                  : const Pill('1 to decide', fg: C.issue, bg: C.issueBg),
+            ],
+          ),
           const SizedBox(height: 6),
           DropdownButton<bool>(
             style: dropStyle,
@@ -173,45 +244,96 @@ class _PastePanelState extends State<PastePanel> {
             )
           else ...[
             Text(
-              '${r.matchedScenes.length} of $total scenes found in $room',
+              '${total - r.missingScenes.length} of $total scenes found in $room',
               style: TextStyle(
-                color: r.unmatchedScenes.isEmpty ? C.ok : C.issue,
+                color: r.missingScenes.isEmpty ? C.ok : C.issue,
                 fontWeight: FontWeight.w500,
               ),
             ),
-            if (r.matchedScenes.isNotEmpty)
+            if (found.isNotEmpty)
               Text(
-                r.matchedScenes.keys.map(h.nameOf).join(' · '),
+                found.map(h.nameOf).join(' · '),
                 style: const TextStyle(fontSize: 12, color: C.secondary),
               ),
-            for (final u in r.unmatchedScenes)
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '“${h.nameOf(u)}” not in $room',
-                      style: const TextStyle(color: C.issue),
-                    ),
-                  ),
-                  DropdownButton<String>(
-                    style: dropStyle,
-                    hint: const Text('Pick a scene'),
-                    value: _overrides[t.deviceId]?[u],
-                    items: [
-                      for (final s in h.scenesIn(t.roomId!))
-                        DropdownMenuItem(
-                          value: s['id'] as String,
-                          child: Text(s['metadata']['name'] as String),
-                        ),
-                    ],
-                    onChanged: (v) =>
-                        setState(() => (_overrides[t.deviceId] ??= {})[u] = v!),
-                  ),
-                ],
-              ),
+            if (r.missingScenes.isNotEmpty) ..._choices(t, r, h, room),
           ],
         ],
       ),
     );
+  }
+
+  List<Widget> _choices(SwitchRow t, PasteResult r, Home h, String room) {
+    final names = r.missingScenes.map((u) => '“${h.nameOf(u)}”').toList();
+    final roomScenes = h.scenesIn(t.roomId!);
+    final pick = _missing[t.deviceId] ?? _Missing.skip;
+    final n = names.length;
+    return [
+      const SizedBox(height: 6),
+      Text(
+        n == 1
+            ? '$room has no scene called ${names.single}.'
+            : '$room has none of ${names.join(', ')}.',
+      ),
+      RadioGroup<_Missing>(
+        groupValue: pick,
+        onChanged: (v) => _choose(t, v!),
+        child: Column(
+          children: [
+            RadioListTile<_Missing>(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              value: _Missing.skip,
+              title: Text(
+                r.skipEmptiesButton
+                    ? 'Leave the button empty (no scene)'
+                    : 'Skip ${n == 1 ? 'it' : 'them'}',
+              ),
+            ),
+            RadioListTile<_Missing>(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              value: _Missing.create,
+              title: Text(
+                n == 1
+                    ? 'Create ${names.single} in $room, same colours'
+                    : 'Create ${n == 2 ? 'both' : 'all $n'} scenes in $room, same colours',
+              ),
+            ),
+            if (n == 1 && roomScenes.isNotEmpty)
+              RadioListTile<_Missing>(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                value: _Missing.use,
+                title: Row(
+                  children: [
+                    const Text('Use '),
+                    Expanded(
+                      child: DropdownButton<String>(
+                        key: ValueKey('use-${t.deviceId}'),
+                        style: dropStyle,
+                        isExpanded: true,
+                        value:
+                            _use[t.deviceId] ??
+                            roomScenes.first['id'] as String,
+                        items: [
+                          for (final s in roomScenes)
+                            DropdownMenuItem(
+                              value: s['id'] as String,
+                              child: Text(s['metadata']['name'] as String),
+                            ),
+                        ],
+                        onChanged: (v) {
+                          _use[t.deviceId] = v!;
+                          _choose(t, _Missing.use);
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    ];
   }
 }

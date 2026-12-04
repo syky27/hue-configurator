@@ -1,7 +1,18 @@
 import '../home/home.dart';
 
 /// What a button event does, in editable form (scenes by name).
-enum EventKind { timeScenes, oneScene, sceneCycle, allOff, nothing }
+enum EventKind {
+  timeScenes,
+  oneScene,
+  sceneCycle,
+  allOff,
+  nothing,
+  dimUp,
+  dimDown,
+}
+
+/// Only offered on switches with dimming buttons (dimmer, smart button).
+const dimKinds = {EventKind.dimUp, EventKind.dimDown};
 
 const eventKindLabels = {
   EventKind.timeScenes: 'Scenes by time of day',
@@ -9,6 +20,8 @@ const eventKindLabels = {
   EventKind.sceneCycle: 'Cycle through scenes',
   EventKind.allOff: 'All off',
   EventKind.nothing: 'Nothing',
+  EventKind.dimUp: 'Brighter',
+  EventKind.dimDown: 'Dimmer',
 };
 
 class Slot {
@@ -53,6 +66,8 @@ EventSpec? specFromValue(Object? value, Home h) {
     case 'action':
       if (v == 'all_off') return EventSpec(EventKind.allOff);
       if (v == 'do_nothing') return EventSpec(EventKind.nothing);
+      if (v == 'dim_up') return EventSpec(EventKind.dimUp);
+      if (v == 'dim_down') return EventSpec(EventKind.dimDown);
       return null;
     case 'time_based_extended':
       return EventSpec(
@@ -117,6 +132,8 @@ BuiltValue buildValue(EventSpec spec, String groupId, Home h) {
   final Object? value = switch (spec.kind) {
     EventKind.nothing => null,
     EventKind.allOff => {'action': 'all_off'},
+    EventKind.dimUp => {'action': 'dim_up'},
+    EventKind.dimDown => {'action': 'dim_down'},
     EventKind.oneScene => {
       'recall_single_extended': {
         'actions': [

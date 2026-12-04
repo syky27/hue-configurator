@@ -22,13 +22,13 @@ class _SwitchesScreenState extends State<SwitchesScreen> {
   final _selected = <String>{};
   String? _copied;
   Widget? _panel;
+
+  /// Model shown, from the filter chips; null shows all.
+  String? _model;
   AppState get s => widget.state;
 
   List<String> _labels(String model, List<SwitchRow> rows, Home h) {
-    if (model == 'Hue wall switch module') return ['Rocker 1', 'Rocker 2'];
-    if (model == 'Hue tap dial switch') {
-      return ['Button 1', 'Button 2', 'Button 3', 'Button 4', 'Dial'];
-    }
+    if (switchModels[model] case final m?) return m.columns;
     final labels = <String>[];
     for (final r in rows) {
       for (final c in columnsFor(r, h)) {
@@ -116,9 +116,13 @@ class _SwitchesScreenState extends State<SwitchesScreen> {
                 children: [
                   if (mism.isNotEmpty) _banner(mism),
                   if (_selected.isNotEmpty || _copied != null) _bulkBar(h, all),
-                  for (final m in models) ..._group(m, byModel[m]!, h),
+                  _chips(models, byModel, all.length),
+                  for (final m in models)
+                    if (_model == null || _model == m)
+                      ..._group(m, byModel[m]!, h),
                   const SizedBox(height: 8),
                   const Text(
+                    'Each model has its own columns. You can copy only between switches of the same model.\n'
                     'Click a cell to edit that button · copy a row, select others and paste · select rows and click a column header to set it for all of them',
                     style: TextStyle(fontSize: 12, color: C.secondary),
                   ),
@@ -133,6 +137,36 @@ class _SwitchesScreenState extends State<SwitchesScreen> {
               ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _chips(
+    List<String> models,
+    Map<String, List<SwitchRow>> byModel,
+    int total,
+  ) {
+    Widget chip(String? model, String text) => Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: ChoiceChip(
+        key: ValueKey('chip-${model ?? 'all'}'),
+        label: Text(text),
+        selected: _model == model,
+        onSelected: (_) => setState(() => _model = model),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Wrap(
+        runSpacing: 8,
+        children: [
+          chip(null, 'All · $total'),
+          for (final m in models)
+            chip(
+              m,
+              '${switchModels[m]?.chip ?? modelLabel(m)} · ${byModel[m]!.length}',
+            ),
+        ],
       ),
     );
   }
@@ -272,6 +306,11 @@ class _SwitchesScreenState extends State<SwitchesScreen> {
             if (!editable)
               const Text(
                 '   read-only · edit in the Hue app',
+                style: TextStyle(color: C.secondary),
+              )
+            else if (!switchModels[model]!.tested)
+              const Text(
+                '   untested on a real bridge',
                 style: TextStyle(color: C.secondary),
               ),
           ],
@@ -423,7 +462,7 @@ class _SwitchesScreenState extends State<SwitchesScreen> {
     return Tooltip(
       message: [
         c.press ?? 'Not set',
-        if (c.hold != null) label == 'Dial' ? c.hold! : 'Hold: ${c.hold}',
+        if (c.hold != null) '${c.holdPrefix}${c.hold}',
       ].join('\n'),
       waitDuration: const Duration(milliseconds: 500),
       child: Material(
@@ -448,7 +487,7 @@ class _SwitchesScreenState extends State<SwitchesScreen> {
                 ),
                 if (c.hold != null)
                   Text(
-                    label == 'Dial' ? c.hold! : 'Hold: ${c.hold}',
+                    '${c.holdPrefix}${c.hold}',
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 12, color: C.secondary),
                   ),

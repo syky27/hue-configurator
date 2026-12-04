@@ -100,6 +100,11 @@ class AppState extends ChangeNotifier {
         h = h.apply([
           {...o.body, 'id': o.id, 'type': o.type, '_event': 'update'},
         ]);
+      } else if (o.ref != null) {
+        // a pending new scene, so programs that use it show its name
+        h = h.apply([
+          {...o.body, 'id': o.ref, 'type': o.type, '_event': 'add'},
+        ]);
       }
     }
     return h;

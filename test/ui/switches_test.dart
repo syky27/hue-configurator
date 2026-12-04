@@ -40,8 +40,15 @@ void main() {
     );
     await t.pump();
     for (final n in targets) {
+      await t.ensureVisible(find.byKey(ValueKey('check-${dev(s, n)}')));
       await t.tap(find.byKey(ValueKey('check-${dev(s, n)}')));
+      await t.pump();
     }
+    // back to the top, where the bar with Paste is
+    await t.drag(
+      find.byKey(ValueKey('check-${dev(s, targets.last)}')),
+      const Offset(0, 2000),
+    );
     await t.pump();
     await t.tap(find.text('Paste onto ${targets.length}'));
     await t.pumpAndSettle();

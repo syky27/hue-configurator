@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../home/home.dart';
 import '../safety/restore.dart';
 import '../safety/write_guard.dart';
@@ -5,12 +7,36 @@ import 'undo_history.dart';
 
 /// One request to the bridge.
 class Op {
-  const Op(this.method, this.type, this.id, this.body);
+  const Op(this.method, this.type, this.id, this.body, {this.ref});
   final String method; // PUT | POST
   final String type;
   final String? id;
   final Map<String, dynamic> body;
+
+  /// For a POST: the placeholder id later bodies use for the new resource.
+  final String? ref;
 }
+
+/// Start of a placeholder id ([Op.ref]) for a resource that a pending change
+/// creates. Later writes get the real id once it exists.
+const pendingRefPrefix = 'pending:';
+
+Iterable<String> _refsIn(Map body) => RegExp(
+  '"($pendingRefPrefix[^"]*)"',
+).allMatches(jsonEncode(body)).map((m) => m[1]!);
+
+Map<String, dynamic> _resolve(
+  Map<String, dynamic> body,
+  Map<String, String> ids,
+) => ids.isEmpty
+    ? body
+    : jsonDecode(
+            ids.entries.fold(
+              jsonEncode(body),
+              (s, e) => s.replaceAll('"${e.key}"', '"${e.value}"'),
+            ),
+          )
+          as Map<String, dynamic>;
 
 sealed class Change {
   String get summary;
@@ -173,12 +199,20 @@ class CreateGroup extends Change {
 
 /// Creates a scene (`sceneId` null) or replaces an existing scene's name and actions.
 class WriteScene extends Change {
-  WriteScene(this.sceneId, this.body, {required this.name, String? summary})
-    : customSummary = summary;
+  WriteScene(
+    this.sceneId,
+    this.body, {
+    required this.name,
+    String? summary,
+    this.ref,
+  }) : customSummary = summary;
   final String? sceneId;
   final Map<String, dynamic> body;
   final String name;
   final String? customSummary;
+
+  /// Placeholder id other pending changes use for the new scene.
+  final String? ref;
   @override
   String get summary =>
       customSummary ??
@@ -186,7 +220,7 @@ class WriteScene extends Change {
   @override
   List<Op> ops(Home h) => [
     sceneId == null
-        ? Op('POST', 'scene', null, body)
+        ? Op('POST', 'scene', null, body, ref: ref)
         : Op('PUT', 'scene', sceneId, body),
   ];
 }
@@ -296,6 +330,17 @@ class ChangeSet {
       );
     }
     final steps = plan(h);
+    final made = <String>{};
+    for (final (c, o) in steps) {
+      if (_refsIn(o.body).any((r) => !made.contains(r))) {
+        return ApplyResult(
+          blockedReason:
+              '“${c.summary}” needs a new scene that is no longer pending, so nothing was written.',
+        );
+      }
+      if (o.ref != null) made.add(o.ref!);
+    }
+    final created = <String, String>{};
     final targets = <String, String>{
       for (final (_, o) in steps)
         if (o.id != null) o.id!: o.type,
@@ -363,21 +408,24 @@ class ChangeSet {
       for (; i < steps.length && steps[i].$1 == c; i++) {
         final o = steps[i].$2;
         if (error != null) continue;
+        final body = _resolve(o.body, created);
         try {
           if (o.method == 'DELETE') {
             await b.confirmedDelete(o.type, o.id!);
             await undo.addDeleted(undoId, o.type, o.id!);
           } else if (o.method == 'POST') {
-            await undo.addCreated(undoId, o.type, await b.post(o.type, o.body));
+            final id = await b.post(o.type, body);
+            if (o.ref != null) created[o.ref!] = id;
+            await undo.addCreated(undoId, o.type, id);
           } else {
-            await b.put(o.type, o.id!, o.body);
-            await undo.addWritten(undoId, o.type, o.id!, o.body);
+            await b.put(o.type, o.id!, body);
+            await undo.addWritten(undoId, o.type, o.id!, body);
           }
         } catch (e) {
           if (timedOut(e)) {
             error = 'may have been written (the bridge did not answer in time)';
             if (o.method == 'PUT') {
-              await undo.addWritten(undoId, o.type, o.id!, o.body);
+              await undo.addWritten(undoId, o.type, o.id!, body);
             } else {
               // look for the program the bridge may have created anyway
               try {

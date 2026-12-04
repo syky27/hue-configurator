@@ -30,7 +30,9 @@ class CellEditor extends StatefulWidget {
 }
 
 class _CellEditorState extends State<CellEditor> {
-  String _event = 'on_short_release';
+  late String _event = widget.label == 'Hold'
+      ? 'on_long_press'
+      : 'on_short_release';
   late EventSpec _spec;
   String? _group;
   late List<Slot> _slots;
@@ -43,8 +45,11 @@ class _CellEditorState extends State<CellEditor> {
   bool get _bulk => widget.targets.length > 1;
   Home get h => widget.state.preview;
 
-  String? _resId(SwitchRow t) =>
-      _dial ? t.rotaryId : t.buttonIds[widget.column + 1];
+  /// The switch's column with this label (models differ in their columns).
+  ButtonColumn? _col(SwitchRow t) =>
+      columnsFor(t, h).where((c) => c.label == widget.label).firstOrNull;
+
+  String? _resId(SwitchRow t) => _col(t)?.resourceId;
 
   /// The configuration a new edit builds on: pending new program, else the bridge's.
   (Map<String, dynamic>, WriteProgram?) _base(SwitchRow t) {
@@ -89,7 +94,12 @@ class _CellEditorState extends State<CellEditor> {
     final t = widget.targets.first;
     final read = _dial
         ? EventSpec(EventKind.nothing)
-        : specFromValue(_entry(t)?[_event], h);
+        : specFromValue(
+            _event == 'on_long_press'
+                ? holdValue(_entry(t))
+                : _entry(t)?[_event],
+            h,
+          );
     _readOnly = read == null;
     _spec = read ?? EventSpec(EventKind.nothing);
     _kind = _spec.kind;
@@ -166,10 +176,7 @@ class _CellEditorState extends State<CellEditor> {
         );
       } else {
         if (_bulk) {
-          final col = columnsFor(
-            t,
-            h,
-          ).where((c) => c.resourceId == res).firstOrNull;
+          final col = _col(t);
           if (col != null && !col.editable) {
             skipped.add('${t.name} (set in the Hue app)');
             continue;
@@ -302,16 +309,23 @@ class _CellEditorState extends State<CellEditor> {
             runSpacing: 6,
             children: [
               for (final k in EventKind.values)
-                ChoiceChip(
-                  label: Text(eventKindLabels[k]!),
-                  selected: _kind == k,
-                  onSelected: (_) => setState(() => _kind = k),
-                ),
+                if (!dimKinds.contains(k) ||
+                    _kind == k ||
+                    widget.targets.every(
+                      (t) => switchModels[t.model]?.dims ?? false,
+                    ))
+                  ChoiceChip(
+                    label: Text(eventKindLabels[k]!),
+                    selected: _kind == k,
+                    onSelected: (_) => setState(() => _kind = k),
+                  ),
             ],
           ),
           const SizedBox(height: 12),
           ..._details(names),
-          if (_kind != EventKind.allOff && _kind != EventKind.nothing)
+          if (_kind != EventKind.allOff &&
+              _kind != EventKind.nothing &&
+              !dimKinds.contains(_kind))
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               value: _withOff,
@@ -466,6 +480,8 @@ class _CellEditorState extends State<CellEditor> {
         ];
       case EventKind.allOff:
       case EventKind.nothing:
+      case EventKind.dimUp:
+      case EventKind.dimDown:
         return const [];
     }
   }
