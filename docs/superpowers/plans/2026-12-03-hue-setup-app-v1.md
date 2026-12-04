@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- **No writes to Syky's live bridge (172.16.68.144) without his explicit go-ahead in the conversation.** GET and the event stream only. Write features are tested against `FakeBridge`. Tasks 7 and 18 have live steps that are gated on this.
+- **No writes to the owner's live bridge without his explicit go-ahead in the conversation.** GET and the event stream only. Write features are tested against `FakeBridge`. Tasks 7 and 18 have live steps that are gated on this.
 - App starts read-only; writes need the user to switch them on; switching on takes a snapshot first.
 - Local network only: `HueHttpRepo.localOnly = true` before any request; bridge discovery uses `BridgeDiscoveryMethod.mdns` plus manual IP, never the Philips endpoint.
 - Never log or display the application key. CLI tools read it from `--bridge-config` (default `~/.config/hue-agentic/bridge.json`); the app stores it with `flutter_secure_storage`.

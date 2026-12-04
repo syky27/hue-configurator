@@ -4,7 +4,7 @@ Dark mode is out of scope. Each workstream below is built on its own branch from
 
 ## Rules for every workstream
 
-- **Never touch the real bridge.** Work only against `FakeBridge` and `test/fixtures/home.json`. Don't run the app against the live bridge, don't run `tool/smoke_*`, and don't send any HTTP request to 172.16.68.144. The owner is at home and lights must not change.
+- **Never touch the real bridge.** Work only against `FakeBridge` and `test/fixtures/home.json`. Don't run the app against the live bridge, don't run `tool/smoke_*`, and don't send any HTTP request to the owner's bridge. The owner is at home and lights must not change.
 - Every write goes through `GuardedBridge` and, where possible, through a `ChangeSet` change, so it shows up in pending, is undoable and is covered by the snapshot.
 - TDD: write the failing test first. `flutter test` and `flutter analyze` must be clean before every commit. Run `dart format` on files you touched.
 - Match the existing UI code (`lib/ui/common/widgets.dart`, `theme.dart` `C.*` colours, Panel/SidePanel/Pill). The design board HTML and PNG show the target; follow its wording.
