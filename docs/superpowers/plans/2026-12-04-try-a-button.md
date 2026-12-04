@@ -1,4 +1,4 @@
-# Try a switch (planned, not built)
+# Try a switch
 
 ## What and why
 

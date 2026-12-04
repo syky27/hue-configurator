@@ -1,4 +1,5 @@
 import '../bridge/bridge.dart';
+import '../changes/change_set.dart' show Op;
 
 class WriteBlocked implements Exception {
   WriteBlocked(this.reason);
@@ -110,6 +111,30 @@ class GuardedBridge implements Bridge {
     await _inner.putSoftwareUpdate({
       'autoinstall': {'on': on, if (on) 'updatetime': 'T03:00:00'},
     });
+  }
+
+  /// Light states for trying a switch: only a scene recall or switching or
+  /// dimming a room. Not a setting, so it skips ChangeSet and undo.
+  Future<void> tryLights(List<Op> ops) async {
+    bool lightOnly(Op o) =>
+        o.method == 'PUT' &&
+        o.id != null &&
+        switch (o.type) {
+          'scene' => o.body.keys.every((k) => k == 'recall'),
+          'grouped_light' => o.body.keys.every(
+            (k) => k == 'on' || k == 'dimming_delta',
+          ),
+          _ => false,
+        };
+    for (final o in ops) {
+      if (!lightOnly(o)) {
+        throw WriteBlocked('trying a switch only changes lights');
+      }
+      _check(o.method, o.type, o.id!);
+    }
+    for (final o in ops) {
+      await _inner.put(o.type, o.id!, o.body);
+    }
   }
 
   /// A delete the user confirmed in a dialog. Never allowed in dev mode.

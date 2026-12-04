@@ -32,6 +32,9 @@ class AppState extends ChangeNotifier {
   final SettingsHost? host;
   final changes = ChangeSet();
   Home home = Home(const []);
+
+  /// The owner agreed this session that trying a switch changes real lights.
+  bool tryConfirmed = false;
   bool loading = true;
   String? error;
   bool live = false;

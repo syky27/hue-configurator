@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hue_setup/core/bridge/fake_bridge.dart';
+import 'package:hue_setup/core/changes/change_set.dart';
 import 'package:hue_setup/core/safety/write_guard.dart';
 
 import '../support/fixture.dart';
@@ -175,6 +176,65 @@ void main() {
 
     test('reading the update settings needs no writes', () async {
       expect((await guard().softwareUpdate())['state'], 'noupdates');
+    });
+  });
+
+  group('try lights', () {
+    late String scene, gl;
+    setUp(() async {
+      final rs = await fake.getAll();
+      scene = rs.firstWhere((r) => r['type'] == 'scene')['id'] as String;
+      gl = rs.firstWhere((r) => r['type'] == 'grouped_light')['id'] as String;
+    });
+    Op recall() => Op('PUT', 'scene', scene, {
+      'recall': {'action': 'active'},
+    });
+
+    test('blocked while read-only', () async {
+      await expectLater(
+        guard().tryLights([recall()]),
+        throwsA(isA<WriteBlocked>()),
+      );
+      expect(fake.writes, isEmpty);
+    });
+
+    test('recalls a scene and switches or dims a room', () async {
+      final g = guard();
+      await g.enableWrites();
+      await g.tryLights([
+        recall(),
+        Op('PUT', 'grouped_light', gl, {
+          'on': {'on': false},
+        }),
+        Op('PUT', 'grouped_light', gl, {
+          'dimming_delta': {'action': 'up', 'brightness_delta': 10},
+        }),
+      ]);
+      expect(fake.writes.map((w) => w.type), [
+        'scene',
+        'grouped_light',
+        'grouped_light',
+      ]);
+    });
+
+    test('refuses anything but a recall or a light switch', () async {
+      final g = guard();
+      await g.enableWrites();
+      for (final op in [
+        Op('PUT', 'scene', scene, {
+          'metadata': {'name': 'x'},
+        }),
+        Op('PUT', 'device', devId, {
+          'metadata': {'name': 'x'},
+        }),
+        Op('POST', 'scene', null, {'recall': {}}),
+        Op('PUT', 'grouped_light', gl, {
+          'color': {'xy': {}},
+        }),
+      ]) {
+        await expectLater(g.tryLights([op]), throwsA(isA<WriteBlocked>()));
+      }
+      expect(fake.writes, isEmpty);
     });
   });
 }

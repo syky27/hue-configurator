@@ -10,6 +10,7 @@ import '../common/widgets.dart';
 import '../theme.dart';
 import 'cell_editor.dart';
 import 'paste_panel.dart';
+import 'try_panel.dart';
 
 class SwitchesScreen extends StatefulWidget {
   const SwitchesScreen({super.key, required this.state});
@@ -335,7 +336,7 @@ class _SwitchesScreenState extends State<SwitchesScreen> {
                   if (wall) const SizedBox(width: 120, child: HeadCell('Mode')),
                   for (var i = 0; i < labels.length; i++)
                     Expanded(child: head(i)),
-                  const SizedBox(width: 48),
+                  const SizedBox(width: 88),
                 ],
               ),
             ),
@@ -421,6 +422,28 @@ class _SwitchesScreenState extends State<SwitchesScreen> {
                 child: _cell(r, cols[labels[i]], i, labels[i], editable),
               ),
             ),
+          SizedBox(
+            width: 40,
+            child: IconButton(
+              key: ValueKey('try-${r.deviceId}'),
+              tooltip: 'Try this switch',
+              icon: const Icon(
+                Icons.touch_app_outlined,
+                size: 18,
+                color: C.secondary,
+              ),
+              onPressed: r.programId == null
+                  ? null
+                  : () => setState(
+                      () => _panel = TryPanel(
+                        key: UniqueKey(),
+                        state: s,
+                        deviceId: r.deviceId,
+                        onDone: () => setState(() => _panel = null),
+                      ),
+                    ),
+            ),
+          ),
           SizedBox(
             width: 48,
             child: IconButton(
