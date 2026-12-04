@@ -7,6 +7,7 @@ import '../app_state.dart';
 import '../common/light_picker.dart';
 import '../common/widgets.dart';
 import '../theme.dart';
+import 'rooms.dart';
 
 class LightsScreen extends StatefulWidget {
   const LightsScreen({super.key, required this.state});
@@ -264,15 +265,17 @@ class _LightsScreenState extends State<LightsScreen> {
                         onPressed: () => _renameGroup(h),
                       ),
                     const SizedBox(width: 8),
-                    Text(
-                      '${rows.length} light${rows.length == 1 ? '' : 's'}${factory == 0
-                          ? ''
-                          : factory == rows.length
-                          ? ' · all still have factory names'
-                          : ' · $factory still have factory names'}',
-                      style: const TextStyle(color: C.secondary),
+                    Expanded(
+                      child: Text(
+                        '${rows.length} light${rows.length == 1 ? '' : 's'}${factory == 0
+                            ? ''
+                            : factory == rows.length
+                            ? ' · all still have factory names'
+                            : ' · $factory still have factory names'}',
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: C.secondary),
+                      ),
                     ),
-                    const Spacer(),
                     if (_group != null &&
                         h.byId(_group!)?['type'] != 'bridge_home')
                       OutlinedButton(
@@ -282,6 +285,22 @@ class _LightsScreenState extends State<LightsScreen> {
                         },
                         child: const Text('+ Add lights…'),
                       ),
+                    if (h.byId(_group ?? '')?['type'] case final String t
+                        when t == 'room' || t == 'zone') ...[
+                      const SizedBox(width: 8),
+                      OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: C.issue,
+                        ),
+                        onPressed: () async {
+                          final cs = await askDeleteGroup(context, h, _group!);
+                          if (cs == null) return;
+                          cs.forEach(s.addChange);
+                          setState(() => _group = null);
+                        },
+                        child: Text('Delete $t…'),
+                      ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -290,6 +309,8 @@ class _LightsScreenState extends State<LightsScreen> {
                   const SizedBox(height: 12),
                 ],
                 Expanded(child: Panel(child: _table(h, rows))),
+                if (_group != null && !isZone)
+                  RoomDevices(state: s, roomId: _group!),
                 const SizedBox(height: 8),
                 const Text(
                   'Click a name to rename · Enter saves and moves to the next row · Shift-click selects a range',
