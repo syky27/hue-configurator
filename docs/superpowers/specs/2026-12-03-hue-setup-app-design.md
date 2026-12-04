@@ -1,6 +1,6 @@
 # Hue setup app – design
 
-Date: 2026-12-03 · Status: approved by Syky 2026-12-03 · Working name: none yet (see Constraints)
+Date: 2026-12-03 · Status: approved by Syky 2026-12-03 · Name: Hue Configurator (2026-12-04)
 
 ## Intent
 
@@ -35,7 +35,7 @@ The app wins when a 50-device home can be renamed, sorted into rooms and have it
 
 ## Constraints
 
-- **Trademark.** Do not use "Philips Hue" or the Hue logo in the app name or icon (Signify trademarks). "for Hue" wording is subject to Signify's developer terms, which must be checked before naming or publishing.
+- **Trademark.** Name: **Hue Configurator**, per Hue developer terms 8.1(xi)(B) ("Hue" + purely descriptive words, never one unitary word). No Hue/Philips/Signify logo or graphics anywhere (icon included). "works with Philips Hue" / "for Philips Hue" only in that exact wording. The app and README state it is not a Signify product (8.3(i)). Signify decides what counts as a unitary mark.
 - **Native desktop only:** macOS, Windows, Linux.
 - **Hosting:** the app is open source on GitHub under Syky's account `syky27`. Every push and pull request needs Syky's explicit go-ahead at the time.
 - **Screen designs:** Claude Design canvas "Hue Setup App Screens" (private to Syky): https://claude.ai/artifact/CVdfBzc9kZZ4vURBL8zfBs

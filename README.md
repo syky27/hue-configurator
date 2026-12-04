@@ -1,4 +1,6 @@
-# [App name] — a desktop setup tool for Hue Bridges
+# Hue Configurator
+
+A desktop setup tool that works with Philips Hue.
 
 An open-source desktop app (macOS, Windows, Linux) for **setting up** a Philips Hue home quickly from a computer:
 
@@ -7,7 +9,7 @@ An open-source desktop app (macOS, Windows, Linux) for **setting up** a Philips 
 - **Motion:** MotionAware areas: on/off, sensitivity, detection style, and what happens on motion by time of day. Copy a motion program to another area.
 - **Devices:** all devices with connection, battery and firmware state, problems first.
 
-Works with Philips Hue. This project is not affiliated with or endorsed by Signify.
+Works with Philips Hue. Hue Configurator is made by its contributors; it is not a Signify app, product or service and is not affiliated with or endorsed by Signify. Philips Hue is a trademark of Signify.
 
 ## Safety
 

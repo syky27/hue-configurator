@@ -47,4 +47,10 @@ void main() {
     await t.pump();
     expect(s.section, Section.devices);
   });
+
+  testWidgets('shows the app name and that it is not a Signify product', (t) async {
+    await pumpApp(t);
+    expect(find.text('Hue Configurator'), findsOneWidget);
+    expect(find.textContaining('Not a Signify product'), findsOneWidget);
+  });
 }

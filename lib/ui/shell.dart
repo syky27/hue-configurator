@@ -11,7 +11,10 @@ import 'scenes/scenes_screen.dart';
 import 'switches/switches_screen.dart';
 import 'theme.dart';
 
-const appName = '[App name]';
+const appName = 'Hue Configurator';
+
+/// Required by the Hue developer terms (8.3): say whose app this is.
+const notSignify = 'Works with Philips Hue. Not a Signify product.';
 
 class Shell extends StatelessWidget {
   const Shell({super.key, required this.state});
@@ -269,6 +272,8 @@ class _Sidebar extends StatelessWidget {
                   'Live updates ${state.live ? 'on' : 'waiting'} · ${h.devices().length} devices',
                   style: const TextStyle(fontSize: 12, color: C.secondary),
                 ),
+                const SizedBox(height: 6),
+                const Text(notSignify, style: TextStyle(fontSize: 11, color: C.secondary)),
               ],
             ),
           ),

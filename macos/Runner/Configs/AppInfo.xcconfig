@@ -5,7 +5,7 @@
 // 'flutter create' template.
 
 // The application's name. By default this is also the title of the Flutter window.
-PRODUCT_NAME = hue_setup
+PRODUCT_NAME = Hue Configurator
 
 // The application's bundle identifier
 PRODUCT_BUNDLE_IDENTIFIER = io.github.syky27.hueSetup

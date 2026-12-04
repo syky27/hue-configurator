@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/bridge/bridge_config.dart';
-import '../shell.dart' show appName;
+import '../shell.dart' show appName, notSignify;
 import '../theme.dart';
 import '../common/widgets.dart';
 
@@ -100,7 +100,7 @@ class _PairingScreenState extends State<PairingScreen> {
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'Everything stays on your local network. The app starts read-only.',
+                  'Everything stays on your local network. The app starts read-only. $notSignify',
                   style: TextStyle(color: C.secondary),
                 ),
                 if (widget.keyFileHint != null) ...[
