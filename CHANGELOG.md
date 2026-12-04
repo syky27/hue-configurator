@@ -1,0 +1,16 @@
+# Changelog
+
+## [Unreleased]
+
+### Added
+- Lights & rooms: rename lights inline or many in sequence, and move lights, switches and sensors between rooms and zones.
+- Lights & rooms: create, rename and delete rooms and zones from the ••• menu; deleting shows what goes with the room first.
+- Scenes: start a new scene from a gallery of 12 looks or copy the look of a scene in another room, then edit colours, whites, gradients and moving colours.
+- Switches: all switch, tap dial, dimmer and smart button programs in one table; copy a whole program or right-click to copy one button, and paste it onto other switches with rooms and scenes matched.
+- Switches: set a wall switch module to rocker or push button; a push button can dim while held.
+- Motion: MotionAware areas and battery motion sensors, with sensitivity, darkness threshold and what happens on motion by time of day.
+- Schedules: wake up, go to sleep and timers, with when each runs next.
+- Devices: connection, battery and firmware state, and firmware updates.
+- Settings: several bridges, backups, compare two backups or a backup with now, and restore what you pick.
+- Every change waits in Pending until you apply it, can be undone, and nothing is written before you click Allow changes.
+- Install on macOS with Homebrew or the signed download; Windows installer and Linux AppImage.

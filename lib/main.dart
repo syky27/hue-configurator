@@ -12,6 +12,7 @@ import 'core/bridge/bridge.dart';
 import 'core/bridge/bridge_config.dart';
 import 'core/bridge/fake_bridge.dart';
 import 'core/bridge/local_bridge.dart';
+import 'core/data_dir.dart';
 import 'core/changes/undo_history.dart';
 import 'core/safety/snapshot.dart';
 import 'core/safety/write_guard.dart';
@@ -29,6 +30,13 @@ Future<void> main(List<String> args) async {
   HueHttpRepo.localOnly = true;
   HueHttpRepo.localTimeout = const Duration(seconds: 10);
   final data = (await getApplicationSupportDirectory()).path;
+  // the app id was io.github.syky27.* before 1.0; keep the pairing and backups
+  if (Platform.isMacOS || Platform.isLinux) {
+    await adoptOldData(
+      data,
+      '${File(data).parent.path}/${Platform.isMacOS ? 'io.github.syky27.hueSetup' : 'io.github.syky27.hue_setup'}',
+    );
+  }
   runApp(HueSetupApp(args: args, dataDir: data));
 }
 

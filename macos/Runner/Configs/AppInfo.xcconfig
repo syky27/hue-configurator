@@ -8,7 +8,7 @@
 PRODUCT_NAME = Hue Configurator
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = io.github.syky27.hueSetup
+PRODUCT_BUNDLE_IDENTIFIER = cz.syky.hueconfigurator
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 io.github.syky27. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 syky27. All rights reserved.

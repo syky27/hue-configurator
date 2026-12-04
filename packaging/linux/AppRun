@@ -1,0 +1,4 @@
+#!/bin/sh
+# AppImage entrypoint: run the bundled Flutter binary (it finds data/ and lib/ next to itself).
+HERE="$(dirname "$(readlink -f "${0}")")"
+exec "${HERE}/usr/bin/hue_setup" "$@"

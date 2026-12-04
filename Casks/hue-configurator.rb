@@ -19,10 +19,10 @@ cask "hue-configurator" do
   app "Hue Configurator.app"
 
   zap trash: [
-    "~/Library/Application Support/io.github.syky27.hueSetup",
-    "~/Library/Caches/io.github.syky27.hueSetup",
-    "~/Library/HTTPStorages/io.github.syky27.hueSetup",
-    "~/Library/Preferences/io.github.syky27.hueSetup.plist",
-    "~/Library/Saved Application State/io.github.syky27.hueSetup.savedState",
+    "~/Library/Application Support/cz.syky.hueconfigurator",
+    "~/Library/Caches/cz.syky.hueconfigurator",
+    "~/Library/HTTPStorages/cz.syky.hueconfigurator",
+    "~/Library/Preferences/cz.syky.hueconfigurator.plist",
+    "~/Library/Saved Application State/cz.syky.hueconfigurator.savedState",
   ]
 end

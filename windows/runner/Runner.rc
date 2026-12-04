@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "io.github.syky27" "\0"
-            VALUE "FileDescription", "hue_setup" "\0"
+            VALUE "CompanyName", "cz.syky" "\0"
+            VALUE "FileDescription", "Hue Configurator" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "hue_setup" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 io.github.syky27. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 syky27. All rights reserved." "\0"
             VALUE "OriginalFilename", "hue_setup.exe" "\0"
-            VALUE "ProductName", "hue_setup" "\0"
+            VALUE "ProductName", "Hue Configurator" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

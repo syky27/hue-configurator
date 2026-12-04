@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Hue Configurator
+GenericName=Hue setup tool
+Comment=Set up a Philips Hue home from your computer
+Exec=hue_setup
+Icon=hue-configurator
+Terminal=false
+Categories=Utility;Settings;
+StartupWMClass=hue_setup
