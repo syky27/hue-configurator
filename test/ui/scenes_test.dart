@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hue_setup/core/changes/change_set.dart';
+import 'package:hue_setup/core/scenes/presets.dart';
 import 'package:hue_setup/ui/app_state.dart';
+import 'package:hue_setup/ui/scenes/scene_editor.dart';
+import 'package:hue_setup/ui/theme.dart';
 
 import '../support/app.dart';
 import '../support/fixture.dart';
@@ -479,5 +482,95 @@ void main() {
       lightId(s, 'Balcony Strip'),
     )['gradient'];
     expect(g['points'][1]['color']['xy']['x'], closeTo(0.64, 0.01));
+  });
+
+  Future<AppState> pumpEditor(
+    WidgetTester t,
+    String room,
+    SceneLook look,
+  ) async {
+    final s = await pumpApp(t, section: Section.scenes);
+    final g = s.home.rooms().firstWhere((r) => r.name == room).id;
+    await t.pumpWidget(
+      MaterialApp(
+        theme: appTheme(),
+        home: Scaffold(
+          body: SceneEditor(state: s, groupId: g, start: look, onClose: () {}),
+        ),
+      ),
+    );
+    await t.pump();
+    return s;
+  }
+
+  Map<String, Map> savedActions(AppState s) => {
+    for (final a in (s.changes.pending.single as WriteScene).body['actions'])
+      a['target']['rid'] as String: a['action'] as Map,
+  };
+
+  testWidgets('the editor starts from a look', (t) async {
+    final ocean = scenePresets.firstWhere((p) => p.name == 'Ocean').look;
+    final s = await pumpEditor(t, 'Living room', ocean);
+    expect(
+      t
+          .widget<TextField>(find.byKey(const ValueKey('scene-name')))
+          .controller!
+          .text,
+      'Ocean',
+    );
+    expect(
+      t.widget<Switch>(find.byKey(const ValueKey('colours-move'))).value,
+      isTrue,
+    );
+    await t.tap(find.text('Save scene'));
+    await t.pump();
+    final body = (s.changes.pending.single as WriteScene).body;
+    expect(body['auto_dynamic'], isTrue);
+    final actions = savedActions(s);
+    final colours = {
+      for (final a in actions.values)
+        if (a['color'] != null)
+          (x: a['color']['xy']['x'] as num, y: a['color']['xy']['y'] as num),
+    };
+    expect(colours, isNotEmpty);
+    for (final c in colours) {
+      expect(
+        ocean.colors.any(
+          (o) => (o.x - c.x).abs() < 0.001 && (o.y - c.y).abs() < 0.001,
+        ),
+        isTrue,
+      );
+    }
+    for (final a in actions.values) {
+      expect(a['on']['on'], isTrue);
+      expect(a['dimming']['brightness'], closeTo(60, 0.5));
+    }
+  });
+
+  testWidgets('a white-only room gets whites from a look', (t) async {
+    final ocean = scenePresets.firstWhere((p) => p.name == 'Ocean').look;
+    final s = await pumpEditor(t, 'Hallway', ocean);
+    await t.tap(find.text('Save scene'));
+    await t.pump();
+    final amb = savedActions(s)[lightId(s, 'Hue ambiance lamp 1')]!;
+    expect(amb['color'], isNull);
+    expect(amb['color_temperature']['mirek'], isA<int>());
+    expect(amb['dimming']['brightness'], closeTo(60, 0.5));
+  });
+
+  testWidgets('a look whose name is taken gets a number', (t) async {
+    const relax = SceneLook(
+      name: 'Relax',
+      colors: [(x: 0.5, y: 0.4)],
+      brightness: 50,
+    );
+    await pumpEditor(t, 'Hallway', relax);
+    expect(
+      t
+          .widget<TextField>(find.byKey(const ValueKey('scene-name')))
+          .controller!
+          .text,
+      'Relax 2',
+    );
   });
 }

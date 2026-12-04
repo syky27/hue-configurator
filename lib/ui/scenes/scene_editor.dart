@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/changes/change_set.dart';
 import '../../core/home/home.dart';
+import '../../core/scenes/presets.dart';
 import '../../core/scenes/scene_model.dart';
 import '../app_state.dart';
 import '../common/light_picker.dart';
@@ -82,10 +83,14 @@ class SceneEditor extends StatefulWidget {
     required this.groupId,
     this.sceneId,
     required this.onClose,
+    this.start,
   });
   final AppState state;
   final String groupId;
   final String? sceneId;
+
+  /// The look a new scene starts from (gallery or another room's scene).
+  final SceneLook? start;
   final VoidCallback onClose;
   @override
   State<SceneEditor> createState() => _SceneEditorState();
@@ -151,6 +156,20 @@ class _SceneEditorState extends State<SceneEditor> {
     name = TextEditingController(
       text: scene?['metadata']?['name'] as String? ?? '',
     );
+    final start = scene == null ? widget.start : null;
+    if (start != null) {
+      settings.addAll(
+        spreadPalette(start.colors, ids, caps, brightness: start.brightness),
+      );
+      name.text = uniqueSceneName(start.name, [
+        for (final x in h.scenesIn(widget.groupId))
+          x['metadata']['name'] as String,
+      ]);
+      if (start.colors.isNotEmpty) palette = start.colors;
+      moving = start.moving;
+      speed = start.speed;
+      pickBri = start.brightness;
+    }
     if (scene != null) {
       final d = dynamicFromScene(scene!);
       moving = d.on;
