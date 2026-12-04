@@ -171,6 +171,26 @@ class CreateGroup extends Change {
   ];
 }
 
+/// Creates a scene (`sceneId` null) or replaces an existing scene's name and actions.
+class WriteScene extends Change {
+  WriteScene(this.sceneId, this.body, {required this.name, String? summary})
+    : customSummary = summary;
+  final String? sceneId;
+  final Map<String, dynamic> body;
+  final String name;
+  final String? customSummary;
+  @override
+  String get summary =>
+      customSummary ??
+      (sceneId == null ? 'New scene “$name”' : 'Scene “$name”');
+  @override
+  List<Op> ops(Home h) => [
+    sceneId == null
+        ? Op('POST', 'scene', null, body)
+        : Op('PUT', 'scene', sceneId, body),
+  ];
+}
+
 class ApplyResult {
   ApplyResult({
     this.written = const [],

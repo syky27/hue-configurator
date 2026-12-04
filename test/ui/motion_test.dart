@@ -80,7 +80,9 @@ void main() {
 
   testWidgets('blink sensor lights needs Allow changes', (t) async {
     await pumpApp(t, section: Section.motion);
-    final b = t.widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Blink sensor lights'));
+    final b = t.widget<OutlinedButton>(
+      find.widgetWithText(OutlinedButton, 'Blink sensor lights'),
+    );
     expect(b.onPressed, isNull);
   });
 }

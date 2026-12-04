@@ -133,15 +133,26 @@ void main() {
     expect(find.text('Rocker 1 · Hallway Laundry Switch'), findsNothing);
   });
 
-  testWidgets('an unreadable Hold action cannot be overwritten by Save', (t) async {
+  testWidgets('an unreadable Hold action cannot be overwritten by Save', (
+    t,
+  ) async {
     final rs = loadFixture();
     final d = findNamed(rs, 'device', 'Hallway Laundry Switch');
-    final p = rs.firstWhere((r) => r['type'] == 'behavior_instance' && r['configuration']['device']?['rid'] == d['id']);
-    (p['configuration']['buttons'] as Map).values.first['on_long_press'] = {'future_thing': {}};
+    final p = rs.firstWhere(
+      (r) =>
+          r['type'] == 'behavior_instance' &&
+          r['configuration']['device']?['rid'] == d['id'],
+    );
+    (p['configuration']['buttons'] as Map).values.first['on_long_press'] = {
+      'future_thing': {},
+    };
     final s = await pumpApp(t, section: Section.switches, resources: rs);
     await t.tap(find.byKey(ValueKey('cell-${d['id']}-0')));
     await t.pumpAndSettle();
-    expect(find.text('Rocker 1 · Hallway Laundry Switch'), findsNothing); // whole cell is read-only
+    expect(
+      find.text('Rocker 1 · Hallway Laundry Switch'),
+      findsNothing,
+    ); // whole cell is read-only
     expect(s.changes.pending, isEmpty);
   });
 }

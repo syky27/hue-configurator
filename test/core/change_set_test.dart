@@ -336,4 +336,72 @@ void main() {
     expect(r.written, isEmpty);
     expect(r.failed.length, 1);
   });
+
+  test('a new scene is created and undo deletes it', () async {
+    final kitchen = room('Kitchen');
+    final light = h.lights().firstWhere((l) => l.name == 'K1').lightId;
+    final body = {
+      'metadata': {'name': 'Evening glow'},
+      'group': {'rid': kitchen.id, 'rtype': 'room'},
+      'actions': [
+        {
+          'target': {'rid': light, 'rtype': 'light'},
+          'action': {
+            'on': {'on': true},
+          },
+        },
+      ],
+    };
+    final r =
+        await (ChangeSet()..add(WriteScene(null, body, name: 'Evening glow')))
+            .apply(b, h, undo);
+    expect(r.ok, isTrue);
+    final created = (await fake.getAll()).where(
+      (x) => x['type'] == 'scene' && x['metadata']?['name'] == 'Evening glow',
+    );
+    expect(created.length, 1);
+    expect(await undo.undo(r.undoEntryId!, b), isEmpty);
+    expect(
+      (await fake.getAll()).where(
+        (x) => x['metadata']?['name'] == 'Evening glow',
+      ),
+      isEmpty,
+    );
+  });
+
+  test('editing a scene writes its actions and undo puts them back', () async {
+    final scene = h
+        .ofType('scene')
+        .firstWhere(
+          (s) =>
+              s['metadata']['name'] == 'Relax' &&
+              h.nameOf(s['group']['rid']) == 'Kitchen',
+        );
+    final newActions = [
+      for (final a in scene['actions'] as List)
+        {
+          'target': a['target'],
+          'action': {
+            'on': {'on': false},
+          },
+        },
+    ];
+    final r =
+        await (ChangeSet()..add(
+              WriteScene(scene['id'], {'actions': newActions}, name: 'Relax'),
+            ))
+            .apply(b, h, undo);
+    expect(
+      ((await fake.get('scene', scene['id']))!['actions'] as List)
+          .first['action'],
+      {
+        'on': {'on': false},
+      },
+    );
+    await undo.undo(r.undoEntryId!, b);
+    expect(
+      (await fake.get('scene', scene['id']))!['actions'],
+      scene['actions'],
+    );
+  });
 }

@@ -83,13 +83,20 @@ Map<String, dynamic> restorablePart(
         },
         'children': r['children'],
       };
+    case 'scene':
+      // used for the stale check only; restore does not touch scenes
+      return {
+        'metadata': {'name': m['name']},
+        'actions': r['actions'],
+      };
     case 'motion_area_configuration':
       return {
         if (withToggles) 'enabled': r['enabled'],
         'name': r['name'],
         // sensor lights; their live health status is not configuration
         'participants': [
-          for (final x in r['participants'] as List? ?? const []) {'resource': x['resource']},
+          for (final x in r['participants'] as List? ?? const [])
+            {'resource': x['resource']},
         ],
       };
     case 'convenience_area_motion':
