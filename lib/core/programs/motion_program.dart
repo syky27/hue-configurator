@@ -18,8 +18,10 @@ class MotionSlot {
   final String afterAction;
 }
 
-List _slots(Map cfg) =>
-    (cfg['motion']?['when']?['timeslots'] as List?) ?? const [];
+/// A motion area keeps its slots under `motion.when`, a sensor under `when`.
+Map? _when(Map cfg) => (cfg['motion'] ?? cfg)['when'] as Map?;
+
+List _slots(Map cfg) => (_when(cfg)?['timeslots'] as List?) ?? const [];
 
 String _hhmm(Map slot) {
   final t = slot['start_time']?['time'] ?? const {};
@@ -33,7 +35,10 @@ List<MotionSlot> slotsFor(MotionArea a, Home h, {Map? configuration}) {
       (a.programId == null
           ? null
           : (h.byId(a.programId!)?['configuration'] as Map?));
-  if (cfg == null) return const [];
+  return cfg == null ? const [] : slotsOf(cfg, h);
+}
+
+List<MotionSlot> slotsOf(Map cfg, Home h) {
   return [
     for (final s in _slots(cfg))
       () {
@@ -72,7 +77,7 @@ List<MotionSlot> slotsFor(MotionArea a, Home h, {Map? configuration}) {
 Map<String, dynamic> _withSlots(Map cfg, List slots) {
   final c = jsonCopy(Map<String, dynamic>.from(cfg));
   slots.sort((a, b) => _hhmm(a).compareTo(_hhmm(b)));
-  c['motion']['when']['timeslots'] = slots;
+  _when(c)!['timeslots'] = slots;
   return c;
 }
 
@@ -206,6 +211,77 @@ PasteResult copyMotionProgram({
       overrides: sceneOverrides,
     );
     cfg['motion'] = replaceScenes(cfg['motion'], match.mapped);
+  }
+  return PasteResult(
+    configuration: cfg,
+    unmatchedScenes: match.unmatched,
+    matchedScenes: match.mapped,
+    createsProgram: to.programId == null,
+  );
+}
+
+// Classic motion sensors (SML001/SML002/SML003).
+//
+// Untested on a real bridge: the owner has no classic sensor. The shape comes
+// from public bridge dumps, which all agree:
+// - github.com/hendriksen-mark/diyhue_test_files resource.json ("Beweging
+//   Badkamer", "Beweging Gang")
+// - github.com/richseviora/huego internal/services/behavior_instance/manager_test.go
+// - github.com/tdrn-org/go-hue mock/mock.json
+// - github.com/jplot/koti hue-sdk/schema/behaviors.json
+//   (AccessoryBehaviorMotionSensorConfiguration: source, where, settings, when)
+// That is `{source: {rid: <device>, rtype: device}, where: [{group: room}],
+// settings: {daylight_sensitivity: {dark_threshold, offset}}, when:
+// {timeslots: [...]}}`, with the same slots as a motion area.
+
+/// The bridge's built-in "Motion Sensor" behavior script; the same id on
+/// every bridge (also in test/fixtures/home.json).
+const motionSensorScriptId = 'bba79770-19f1-11ec-9621-0242ac130002';
+
+/// `dark_threshold` the Hue app writes for "any light level". A guess from
+/// the dumps above: it is above any real light level, so motion always acts.
+const anyLightLevel = 65534;
+
+/// Sensor program with motion acting only below `lightLevel`. Keeps `offset`.
+Map<String, dynamic> setDarkThreshold(Map cfg, int lightLevel) {
+  final c = jsonCopy(Map<String, dynamic>.from(cfg));
+  final settings = (c['settings'] ??= <String, dynamic>{}) as Map;
+  final ds =
+      (settings['daylight_sensitivity'] ??= <String, dynamic>{'offset': 7000})
+          as Map;
+  ds['dark_threshold'] = lightLevel;
+  return c;
+}
+
+/// `from`'s sensor program rewritten for sensor `to`: its device, its room
+/// (or `from`'s room when `to` has none), and scenes matched by name there.
+PasteResult copySensorProgram({
+  required MotionSensor from,
+  required MotionSensor to,
+  required Home h,
+  Map<String, String> sceneOverrides = const {},
+}) {
+  final src = from.programId == null
+      ? null
+      : (h.byId(from.programId!)?['configuration'] as Map?);
+  if (src == null) {
+    return PasteResult(
+      configuration: const {},
+      incompatibleReason: '${from.name} has no motion program',
+    );
+  }
+  final cfg = jsonCopy(Map<String, dynamic>.from(src));
+  cfg['source'] = {'rid': to.id, 'rtype': 'device'};
+  final room = to.roomId ?? from.roomId;
+  var match = SceneMatch(const {}, const []);
+  if (room != null && room != from.roomId) {
+    cfg['where'] = [
+      {
+        'group': {'rid': room, 'rtype': 'room'},
+      },
+    ];
+    match = matchScenes(sceneIdsIn(cfg), room, h, overrides: sceneOverrides);
+    cfg['when'] = replaceScenes(cfg['when'], match.mapped);
   }
   return PasteResult(
     configuration: cfg,

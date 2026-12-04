@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' show ln10, log, pow;
 
 import '../bridge/bridge.dart';
 
@@ -93,6 +94,49 @@ class MotionArea {
   final List<String> algorithmModes;
   final String? programId;
 }
+
+/// A classic battery motion sensor (SML001/SML002/SML003): a device with a
+/// `motion` service.
+class MotionSensor {
+  const MotionSensor({
+    required this.id,
+    required this.name,
+    required this.model,
+    required this.motionId,
+    required this.enabled,
+    required this.sensitivity,
+    required this.sensitivityMax,
+    required this.lastMotion,
+    required this.lux,
+    required this.temperature,
+    required this.battery,
+    required this.programId,
+    required this.roomId,
+    required this.darkThreshold,
+  });
+  final String id; // device id
+  final String name;
+  final String model;
+  final String motionId;
+  final bool enabled;
+  final int? sensitivity;
+  final int? sensitivityMax;
+  final DateTime? lastMotion;
+  final double? lux;
+  final double? temperature;
+  final int? battery;
+  final String? programId;
+
+  /// The room its program lights, else the room the device is in.
+  final String? roomId;
+
+  /// Light level (10000·log10(lux)+1) below which motion acts.
+  final int? darkThreshold;
+}
+
+/// Lux from a Hue light level (10000·log10(lux)+1).
+double luxOf(int lightLevel) => pow(10, (lightLevel - 1) / 10000).toDouble();
+int lightLevelOf(double lux) => (10000 * log(lux) / ln10 + 1).round();
 
 class DeviceRow {
   const DeviceRow({
@@ -303,6 +347,55 @@ class Home {
         );
       }(),
   ];
+
+  List<MotionSensor> motionSensors() => [
+    for (final d in ofType('device'))
+      if (_owned(d['id'] as String, 'motion') case final m?)
+        () {
+          final id = d['id'] as String;
+          Map<String, dynamic>? prog;
+          for (final b in ofType('behavior_instance')) {
+            if (b['configuration']?['source']?['rid'] == id) prog = b;
+          }
+          final cfg = prog?['configuration'];
+          final level =
+              _owned(
+                    id,
+                    'light_level',
+                  )?['light']?['light_level_report']?['light_level']
+                  as int?;
+          final changed = m['motion']?['motion_report']?['changed'] as String?;
+          return MotionSensor(
+            id: id,
+            name: nameOf(id),
+            model: d['product_data']?['product_name'] as String? ?? '',
+            motionId: m['id'] as String,
+            enabled: m['enabled'] as bool? ?? true,
+            sensitivity: m['sensitivity']?['sensitivity'] as int?,
+            sensitivityMax: m['sensitivity']?['sensitivity_max'] as int?,
+            lastMotion: changed == null ? null : DateTime.tryParse(changed),
+            lux: level == null ? null : luxOf(level),
+            temperature:
+                (_owned(
+                          id,
+                          'temperature',
+                        )?['temperature']?['temperature_report']?['temperature']
+                        as num?)
+                    ?.toDouble(),
+            battery:
+                _owned(id, 'device_power')?['power_state']?['battery_level']
+                    as int?,
+            programId: prog?['id'] as String?,
+            roomId:
+                (cfg?['where'] as List?)?.firstOrNull?['group']?['rid']
+                    as String? ??
+                roomOfDevice(id),
+            darkThreshold:
+                cfg?['settings']?['daylight_sensitivity']?['dark_threshold']
+                    as int?,
+          );
+        }(),
+  ]..sort((a, b) => _natural(a.name, b.name));
 
   /// Lights that can act as motion sensors: device id → motion_area_candidate id.
   Map<String, String> motionCandidates() => {
