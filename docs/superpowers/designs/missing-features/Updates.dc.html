@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Firmware updates</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#1B1B1A}
+a{color:#9A4A0B}a:hover{color:#6E3507}
+button,input,select{font:inherit}
+</style>
+</helmet>
+<div style="position: relative; display: flex; flex-wrap: wrap; min-height: 1000px; background: #F6F5F2; font-size: 14px;">
+  <nav aria-label="Main" style="flex: 1 1 200px; max-width: 232px; box-sizing: border-box; padding: 20px 14px; background: #EDEBE6; display: flex; flex-direction: column; gap: 4px;">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 4px 10px 18px;">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="#B45309" stroke-width="3" stroke-dasharray="4 2.3"/><circle cx="12" cy="12" r="4" fill="#B45309"/></svg>
+      <span style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 16px; white-space: nowrap;">Hue Configurator</span>
+    </div>
+    <div style="font-size: 12px; font-weight: 600; color: #5F5E5A; padding: 8px 10px 4px; letter-spacing: .04em;">CONFIGURE</div>
+    <a href="Main.dc.html" style="display: flex; gap: 10px; padding: 10px; border-radius: 8px; color: #1B1B1A; text-decoration: none;">Lights &amp; rooms<span style="margin-left: auto; color: #5F5E5A; font-weight: 400;">40</span></a>
+    <a href="Switches.dc.html" style="display: flex; gap: 10px; padding: 10px; border-radius: 8px; color: #1B1B1A; text-decoration: none;">Switches<span style="margin-left: auto; color: #5F5E5A; font-weight: 400;">14</span></a>
+    <a href="Motion.dc.html" style="display: flex; gap: 10px; padding: 10px; border-radius: 8px; color: #1B1B1A; text-decoration: none;">Motion<span style="margin-left: auto; color: #5F5E5A; font-weight: 400;">4</span></a>
+    <a href="Scenes.dc.html" style="display: flex; gap: 10px; padding: 10px; border-radius: 8px; color: #1B1B1A; text-decoration: none;">Scenes<span style="margin-left: auto; color: #5F5E5A; font-weight: 400;">56</span></a>
+    <a href="Schedules.dc.html" style="display: flex; gap: 10px; padding: 10px; border-radius: 8px; color: #1B1B1A; text-decoration: none;">Schedules<span style="margin-left: auto; color: #5F5E5A; font-weight: 400;">4</span></a>
+    <div style="font-size: 12px; font-weight: 600; color: #5F5E5A; padding: 16px 10px 4px; letter-spacing: .04em;">HARDWARE</div>
+    <a href="Devices.dc.html" aria-current="page" style="display: flex; gap: 10px; padding: 10px; border-radius: 8px; color: #1B1B1A; text-decoration: none; background: #FFFFFF; font-weight: 600;">Devices<span style="margin-left: auto; background: #FBE3D2; color: #8A3A08; border-radius: 10px; padding: 1px 8px; font-size: 12px; font-weight: 600;">1 issue</span></a>
+    <a href="Settings.dc.html" style="display: flex; gap: 10px; padding: 10px; border-radius: 8px; color: #1B1B1A; text-decoration: none;">Settings</a>
+    <div style="margin-top: auto; padding: 12px 10px; border-top: 1px solid #D9D6CF; display: flex; flex-direction: column; gap: 6px;">
+      <button type="button" aria-label="Switch bridge" style="display: flex; align-items: center; gap: 8px; font-weight: 500; border: 1px solid #D9D6CF; background: #FFFFFF; border-radius: 8px; padding: 7px 10px; cursor: pointer; text-align: left;"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 4px; background: #2F7D4A;"></span>Home<span style="margin-left: auto; color: #5F5E5A;">▾</span></button>
+      <div style="color: #5F5E5A; font-size: 12px;">Live updates on · 55 devices</div>
+    </div>
+  </nav>
+  <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column;">
+    <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 28px; border-bottom: 1px solid #E2DFD8; background: #FFFFFF;">
+      <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600;">Devices</h1>
+      <span style="color: #5F5E5A;">4 updates available</span>
+      <div style="margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;"></div>
+    </header>
+    <div style="flex: 1; display: flex; flex-wrap: wrap; align-items: flex-start;">
+      <section style="flex: 999 1 560px; min-width: 0; padding: 20px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px;">
+        <div role="group" style="display: flex; flex-wrap: wrap; gap: 8px;"><button type="button" aria-pressed="false" style="border: 1px solid #D9D6CF; background: #FFFFFF; color: #1B1B1A; border-radius: 16px; padding: 6px 14px; cursor: pointer;">Problems first</button><button type="button" aria-pressed="false" style="border: 1px solid #D9D6CF; background: #FFFFFF; color: #1B1B1A; border-radius: 16px; padding: 6px 14px; cursor: pointer;">Connection issues · 1</button><button type="button" aria-pressed="false" style="border: 1px solid #D9D6CF; background: #FFFFFF; color: #1B1B1A; border-radius: 16px; padding: 6px 14px; cursor: pointer;">Battery · 14</button><button type="button" aria-pressed="true" style="border: 1px solid #1B1B1A; background: #1B1B1A; color: #FFFFFF; border-radius: 16px; padding: 6px 14px; cursor: pointer;">Updates · 4</button><button type="button" aria-pressed="false" style="border: 1px solid #D9D6CF; background: #FFFFFF; color: #1B1B1A; border-radius: 16px; padding: 6px 14px; cursor: pointer;">Factory names · 19</button></div>
+        <div style="border: 1px solid #E2DFD8; border-radius: 10px; background: #FFFFFF; overflow-x: auto;"><table style="width: 100%; min-width: 680px; border-collapse: collapse;">
+          <thead><tr style="text-align: left; color: #5F5E5A; font-size: 12px; letter-spacing: .03em;"><th style="padding: 10px 12px; width: 32px;"><input type="checkbox" aria-label="Select all"></th><th style="padding: 10px 8px;">NAME</th><th style="padding: 10px 8px;">ROOM</th><th style="padding: 10px 8px;">FIRMWARE</th><th style="padding: 10px 8px;">STATUS</th></tr></thead>
+          <tbody><tr style="border-top: 1px solid #EFEDE8; background: #FFF8EF;"><td style="padding: 9px 12px;"><input type="checkbox" checked  aria-label="Select Hue color lamp 1"></td>
+<td style="padding: 9px 8px; font-weight: 500;">Hue color lamp 1</td><td style="padding: 9px 8px;">Hallway</td><td style="padding: 9px 8px; color: #5F5E5A; font-variant-numeric: tabular-nums;">1.163.1 → <strong style="color: #1B1B1A;">1.165.3</strong></td><td style="padding: 9px 8px;"><span style="background: #EDEBE6; color: #34332F; border-radius: 4px; padding: 2px 8px; font-weight: 600; font-size: 12px;">Ready</span></td></tr><tr style="border-top: 1px solid #EFEDE8; background: #FFF8EF;"><td style="padding: 9px 12px;"><input type="checkbox" checked  aria-label="Select Entrance outside"></td>
+<td style="padding: 9px 8px; font-weight: 500;">Entrance outside</td><td style="padding: 9px 8px;">Balcony</td><td style="padding: 9px 8px; color: #5F5E5A; font-variant-numeric: tabular-nums;">1.163.1 → <strong style="color: #1B1B1A;">1.165.3</strong></td><td style="padding: 9px 8px;"><span style="background: #EDEBE6; color: #34332F; border-radius: 4px; padding: 2px 8px; font-weight: 600; font-size: 12px;">Ready</span></td></tr><tr style="border-top: 1px solid #EFEDE8;"><td style="padding: 9px 12px;"><input type="checkbox"  disabled aria-label="Select K1"></td>
+<td style="padding: 9px 8px; font-weight: 500;">K1</td><td style="padding: 9px 8px;">Kitchen</td><td style="padding: 9px 8px; color: #5F5E5A; font-variant-numeric: tabular-nums;">1.164.2 → <strong style="color: #1B1B1A;">1.165.3</strong></td><td style="padding: 9px 8px;"><div style="display: flex; align-items: center; gap: 8px;"><div style="width: 90px; height: 6px; border-radius: 3px; background: #EFEDE8;"><div style="width: 45%; height: 6px; border-radius: 3px; background: #B45309;"></div></div><span>Installing · 45 %</span></div></td></tr><tr style="border-top: 1px solid #EFEDE8; background: #FFF8EF;"><td style="padding: 9px 12px;"><input type="checkbox" checked  aria-label="Select Dial Switch Kitchen"></td>
+<td style="padding: 9px 8px; font-weight: 500;">Dial Switch Kitchen</td><td style="padding: 9px 8px;">Kitchen</td><td style="padding: 9px 8px; color: #5F5E5A; font-variant-numeric: tabular-nums;">2.85.1 → <strong style="color: #1B1B1A;">2.87.0</strong></td><td style="padding: 9px 8px;"><span style="background: #EDEBE6; color: #34332F; border-radius: 4px; padding: 2px 8px; font-weight: 600; font-size: 12px;">Ready</span></td></tr><tr style="border-top: 1px solid #EFEDE8;"><td style="padding: 9px 12px;"><input type="checkbox"  disabled aria-label="Select Hue white lamp 1"></td>
+<td style="padding: 9px 8px; font-weight: 500;">Hue white lamp 1</td><td style="padding: 9px 8px;">Living room</td><td style="padding: 9px 8px; color: #5F5E5A; font-variant-numeric: tabular-nums;">1.164.2 → <strong style="color: #1B1B1A;">1.165.3</strong></td><td style="padding: 9px 8px;"><span style="background: #FBE3D2; color: #8A3A08; border-radius: 4px; padding: 2px 8px; font-weight: 600; font-size: 12px;">Can’t reach</span></td></tr></tbody></table></div>
+        <p style="margin: 0; color: #5F5E5A; font-size: 13px;">Hue white lamp 1 gets its update once the bridge can reach it again.</p>
+      </section>
+      <aside style="flex: 1 1 300px; max-width: 360px; box-sizing: border-box; margin: 20px 28px 20px 0; padding: 20px; border-radius: 12px; background: #FFFFFF; border: 1px solid #E2DFD8; display: flex; flex-direction: column; gap: 14px;">
+  <div><div style="font-size: 12px; font-weight: 600; color: #5F5E5A; letter-spacing: .04em;">INSTALL UPDATES</div><h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 600; margin-top: 4px;">3 devices selected</h2></div>
+  <p style="margin: 0; line-height: 1.5;">Each light goes dark for about a minute while it restarts. They update one at a time, not all at once.</p>
+  <fieldset style="border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px;"><legend style="font-size: 12px; font-weight: 600; color: #5F5E5A; letter-spacing: .04em; padding-bottom: 6px;">WHEN</legend>
+    <label style="display: flex; gap: 8px;"><input type="radio" name="w"> Now</label>
+    <label style="display: flex; gap: 8px;"><input type="radio" name="w" checked> Tonight at 3:00 <span style="color: #5F5E5A;">(the bridge does it)</span></label>
+  </fieldset>
+  <label style="display: flex; gap: 8px; line-height: 1.45;"><input type="checkbox" checked> Skip lights that are on at that moment</label>
+  <div style="background: #FFF8EF; border: 1px solid #F3D9C2; border-radius: 8px; padding: 10px 12px; line-height: 1.45;">Updates can’t be undone. A light that loses power mid-update finishes when it comes back.</div>
+  <button type="button" style="border: 0; background: #B45309; color: #FFFFFF; border-radius: 8px; padding: 9px 16px; font-weight: 600; cursor: pointer; align-self: flex-start;">Schedule 3 updates</button>
+  <div style="border-top: 1px solid #EFEDE8; padding-top: 14px;"><strong>Bridge</strong> 1.70 → 1.71<div style="color: #5F5E5A; font-size: 13px; margin-top: 4px; line-height: 1.45;">Installs after the devices. The bridge is offline for about 5 minutes; lights and switches keep working.</div></div>
+</aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Switch models</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#1B1B1A}
+a{color:#9A4A0B}a:hover{color:#6E3507}
+button,input,select{font:inherit}
+</style>
+</helmet>
+<div style="position: relative; display: flex; flex-wrap: wrap; min-height: 1080px; background: #F6F5F2; font-size: 14px;">
+  <nav aria-label="Main" style="flex: 1 1 200px; max-width: 232px; box-sizing: border-box; padding: 20px 14px; background: #EDEBE6; display: flex; flex-direction: column; gap: 4px;">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 4px 10px 18px;">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="#B45309" stroke-width="3" stroke-dasharray="4 2.3"/><circle cx="12" cy="12" r="4" fill="#B45309"/></svg>
+      <span style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 16px; white-space: nowrap;">Hue Configurator</span>
+    </div>
+    <div style="font-size: 12px; font-weight: 600; color: #5F5E5A; padding: 8px 10px 4px; letter-spacing: .04em;">CONFIGURE</div>
+    <a href="Main.dc.html" style="display: flex; gap: 10px; padding: 10px; border-radius: 8px; color: #1B1B1A; text-decoration: none;">Lights &amp; rooms<span style="margin-left: auto; color: #5F5E5A; font-weight: 400;">40</span></a>
+    <a href="Switches.dc.html" aria-current="page" style="display: flex; gap: 10px; padding: 10px; border-radius: 8px; color: #1B1B1A; text-decoration: none; background: #FFFFFF; font-weight: 600;">Switches<span style="margin-left: auto; color: #5F5E5A; font-weight: 400;">14</span></a>
+    <a href="Motion.dc.html" style="display: flex; gap: 10px; padding: 10px; border-radius: 8px; color: #1B1B1A; text-decoration: none;">Motion<span style="margin-left: auto; color: #5F5E5A; font-weight: 400;">4</span></a>
+    <a href="Scenes.dc.html" style="display: flex; gap: 10px; padding: 10px; border-radius: 8px; color: #1B1B1A; text-decoration: none;">Scenes<span style="margin-left: auto; color: #5F5E5A; font-weight: 400;">56</span></a>
+    <a href="Schedules.dc.html" style="display: flex; gap: 10px; padding: 10px; border-radius: 8px; color: #1B1B1A; text-decoration: none;">Schedules<span style="margin-left: auto; color: #5F5E5A; font-weight: 400;">4</span></a>
+    <div style="font-size: 12px; font-weight: 600; color: #5F5E5A; padding: 16px 10px 4px; letter-spacing: .04em;">HARDWARE</div>
+    <a href="Devices.dc.html" style="display: flex; gap: 10px; padding: 10px; border-radius: 8px; color: #1B1B1A; text-decoration: none;">Devices<span style="margin-left: auto; background: #FBE3D2; color: #8A3A08; border-radius: 10px; padding: 1px 8px; font-size: 12px; font-weight: 600;">1 issue</span></a>
+    <a href="Settings.dc.html" style="display: flex; gap: 10px; padding: 10px; border-radius: 8px; color: #1B1B1A; text-decoration: none;">Settings</a>
+    <div style="margin-top: auto; padding: 12px 10px; border-top: 1px solid #D9D6CF; display: flex; flex-direction: column; gap: 6px;">
+      <button type="button" aria-label="Switch bridge" style="display: flex; align-items: center; gap: 8px; font-weight: 500; border: 1px solid #D9D6CF; background: #FFFFFF; border-radius: 8px; padding: 7px 10px; cursor: pointer; text-align: left;"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 4px; background: #2F7D4A;"></span>Home<span style="margin-left: auto; color: #5F5E5A;">▾</span></button>
+      <div style="color: #5F5E5A; font-size: 12px;">Live updates on · 55 devices</div>
+    </div>
+  </nav>
+  <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column;">
+    <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 28px; border-bottom: 1px solid #E2DFD8; background: #FFFFFF;">
+      <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600;">Switches</h1>
+      <span style="color: #5F5E5A;">17 switches · 4 models</span>
+      <div style="margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;"><div role="group" style="display: flex; flex-wrap: wrap; gap: 8px;"><button type="button" aria-pressed="false" style="border: 1px solid #D9D6CF; background: #FFFFFF; color: #1B1B1A; border-radius: 16px; padding: 6px 14px; cursor: pointer;">All · 17</button><button type="button" aria-pressed="false" style="border: 1px solid #D9D6CF; background: #FFFFFF; color: #1B1B1A; border-radius: 16px; padding: 6px 14px; cursor: pointer;">Tap dial · 2</button><button type="button" aria-pressed="false" style="border: 1px solid #D9D6CF; background: #FFFFFF; color: #1B1B1A; border-radius: 16px; padding: 6px 14px; cursor: pointer;">Wall module · 9</button><button type="button" aria-pressed="true" style="border: 1px solid #1B1B1A; background: #1B1B1A; color: #FFFFFF; border-radius: 16px; padding: 6px 14px; cursor: pointer;">Dimmer · 4</button><button type="button" aria-pressed="false" style="border: 1px solid #D9D6CF; background: #FFFFFF; color: #1B1B1A; border-radius: 16px; padding: 6px 14px; cursor: pointer;">Smart button · 2</button></div></div>
+    </header>
+    <div style="flex: 1; display: flex; flex-wrap: wrap; align-items: flex-start;">
+      <section style="flex: 999 1 560px; min-width: 0; padding: 20px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px;">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; background: #1B1B1A; color: #FFFFFF;">
+          <span>Copied: <strong>On · Bathroom dimmer</strong></span><span style="color: #C9C5BC;">3 switches selected</span>
+          <button type="button" style="margin-left: auto; border: 0; background: #B45309; color: #FFFFFF; border-radius: 8px; padding: 9px 16px; font-weight: 600; cursor: pointer; padding: 7px 12px;">Paste into 3</button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px;"><h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 600; font-size: 16px;">Dimmer switch · 4</h2></div>
+<div style="border: 1px solid #E2DFD8; border-radius: 10px; background: #FFFFFF; overflow-x: auto;"><table style="width: 100%; min-width: 720px; border-collapse: collapse;"><thead><tr style="text-align: left; color: #5F5E5A; font-size: 12px; letter-spacing: .03em;"><th style="padding: 10px 12px; width: 32px;"></th><th style="padding: 10px 8px;">SWITCH</th><th style="padding: 10px 8px;">ON</th><th style="padding: 10px 8px;">BRIGHTER</th><th style="padding: 10px 8px;">DIMMER</th><th style="padding: 10px 8px;">OFF / HUE</th></tr></thead><tbody><tr style="border-top: 1px solid #EFEDE8;"><td style="padding: 8px 12px;"><input type="checkbox"  aria-label="Select Bathroom dimmer"></td><td style="padding: 8px; font-weight: 500;">Bathroom dimmer<div style="color: #5F5E5A; font-size: 12px; font-weight: 400;">Bathroom</div></td><td style="padding: 8px; background: #FDF0E1; outline: 2px solid #B45309; outline-offset: -2px;"><div style="font-weight: 500;">Cycle scenes</div><div style="color: #5F5E5A; font-size: 12px;">Bright → Evening glow</div></td><td style="padding: 8px; "><div style="font-weight: 500;">+10 %</div><div style="color: #5F5E5A; font-size: 12px;">hold: keep going</div></td><td style="padding: 8px; "><div style="font-weight: 500;">−10 %</div><div style="color: #5F5E5A; font-size: 12px;">hold: keep going</div></td><td style="padding: 8px; "><div style="font-weight: 500;">Off</div></td></tr><tr style="border-top: 1px solid #EFEDE8; background: #FFF8EF;"><td style="padding: 8px 12px;"><input type="checkbox" checked aria-label="Select Kids dimmer"></td><td style="padding: 8px; font-weight: 500;">Kids dimmer<div style="color: #5F5E5A; font-size: 12px; font-weight: 400;">Kids bedroom</div></td><td style="padding: 8px; "><div style="font-weight: 500;">Cycle scenes</div><div style="color: #5F5E5A; font-size: 12px;">Bright → Relax</div></td><td style="padding: 8px; "><div style="font-weight: 500;">+10 %</div></td><td style="padding: 8px; "><div style="font-weight: 500;">−10 %</div></td><td style="padding: 8px; "><div style="font-weight: 500;">Off</div></td></tr><tr style="border-top: 1px solid #EFEDE8; background: #FFF8EF;"><td style="padding: 8px 12px;"><input type="checkbox" checked aria-label="Select Office dimmer"></td><td style="padding: 8px; font-weight: 500;">Office dimmer<div style="color: #5F5E5A; font-size: 12px; font-weight: 400;">Office</div></td><td style="padding: 8px; "><div style="font-weight: 500;">Last state</div></td><td style="padding: 8px; "><div style="font-weight: 500;">+10 %</div></td><td style="padding: 8px; "><div style="font-weight: 500;">−10 %</div></td><td style="padding: 8px; "><div style="font-weight: 500;">Off</div></td></tr><tr style="border-top: 1px solid #EFEDE8; background: #FFF8EF;"><td style="padding: 8px 12px;"><input type="checkbox" checked aria-label="Select Guest dimmer"></td><td style="padding: 8px; font-weight: 500;">Guest dimmer<div style="color: #5F5E5A; font-size: 12px; font-weight: 400;">Guest room</div></td><td style="padding: 8px; "><div style="font-weight: 500;">Last state</div></td><td style="padding: 8px; "><div style="font-weight: 500;">+10 %</div></td><td style="padding: 8px; "><div style="font-weight: 500;">−10 %</div></td><td style="padding: 8px; "><div style="font-weight: 500;">Off</div></td></tr></tbody></table></div>
+        <div style="height: 4px;"></div>
+        <div style="display: flex; align-items: center; gap: 10px;"><h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 600; font-size: 16px;">Smart button · 2</h2></div>
+<div style="border: 1px solid #E2DFD8; border-radius: 10px; background: #FFFFFF; overflow-x: auto;"><table style="width: 100%; min-width: 720px; border-collapse: collapse;"><thead><tr style="text-align: left; color: #5F5E5A; font-size: 12px; letter-spacing: .03em;"><th style="padding: 10px 12px; width: 32px;"></th><th style="padding: 10px 8px;">SWITCH</th><th style="padding: 10px 8px;">PRESS</th><th style="padding: 10px 8px;">HOLD</th><th style="padding: 10px 8px;">TIME OF DAY</th></tr></thead><tbody><tr style="border-top: 1px solid #EFEDE8;"><td style="padding: 8px 12px;"><input type="checkbox"  aria-label="Select Bedside button"></td><td style="padding: 8px; font-weight: 500;">Bedside button<div style="color: #5F5E5A; font-size: 12px; font-weight: 400;">PH Bedroom</div></td><td style="padding: 8px; "><div style="font-weight: 500;">On / off</div></td><td style="padding: 8px; "><div style="font-weight: 500;">Dim up and down</div></td><td style="padding: 8px; "><div style="font-weight: 500;">07:00 Energize</div><div style="color: #5F5E5A; font-size: 12px;">19:00 Relax · 23:00 Nightlight</div></td></tr><tr style="border-top: 1px solid #EFEDE8;"><td style="padding: 8px 12px;"><input type="checkbox"  aria-label="Select Hallway button"></td><td style="padding: 8px; font-weight: 500;">Hallway button<div style="color: #5F5E5A; font-size: 12px; font-weight: 400;">Hallway</div></td><td style="padding: 8px; "><div style="font-weight: 500;">Cycle scenes</div><div style="color: #5F5E5A; font-size: 12px;">Bright → Nightlight</div></td><td style="padding: 8px; "><div style="font-weight: 500;">All off</div></td><td style="padding: 8px; "><div style="font-weight: 500;">Same all day</div></td></tr></tbody></table></div>
+        <p style="margin: 0; color: #5F5E5A; font-size: 13px;">Each model has its own columns. You can copy only between switches of the same model.</p>
+      </section>
+      <aside aria-label="Paste preview" style="flex: 1 1 320px; max-width: 380px; box-sizing: border-box; margin: 20px 28px 20px 0; padding: 20px; border-radius: 12px; background: #FFFFFF; border: 1px solid #E2DFD8; display: flex; flex-direction: column; gap: 14px;">
+  <div><div style="font-size: 12px; font-weight: 600; color: #5F5E5A; letter-spacing: .04em;">PASTE ON · INTO 3 SWITCHES</div><h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 600; margin-top: 4px;">Cycle scenes: Bright → Evening glow</h2><p style="margin: 4px 0 0; color: #5F5E5A;">Copied from Bathroom dimmer</p></div>
+  <div style="border-top: 1px solid #EFEDE8; padding-top: 12px; display: flex; flex-direction: column; gap: 6px;">
+    <div style="display: flex; gap: 8px; align-items: center;"><strong>Kids dimmer</strong><span style="background: #E6F2EA; color: #1F5E36; border-radius: 4px; padding: 2px 8px; font-weight: 600; font-size: 12px; margin-left: auto;">Ready</span></div>
+    <div style="color: #5F5E5A;">Bright ✓ · Evening glow ✓ (same names in Kids bedroom)</div>
+  </div>
+  <div style="border-top: 1px solid #EFEDE8; padding-top: 12px; display: flex; flex-direction: column; gap: 8px;">
+    <div style="display: flex; gap: 8px; align-items: center;"><strong>Office dimmer</strong><span style="background: #FBE3D2; color: #8A3A08; border-radius: 4px; padding: 2px 8px; font-weight: 600; font-size: 12px; margin-left: auto;">1 to decide</span></div>
+    <div>Office has <strong>Bright</strong>, but no scene called <strong>Evening glow</strong>.</div>
+    <fieldset style="border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px;">
+      <label style="display: flex; gap: 8px;"><input type="radio" name="o" checked> Skip it: cycle only Bright</label>
+      <label style="display: flex; gap: 8px;"><input type="radio" name="o"> Create “Evening glow” in Office, same colours</label>
+      <label style="display: flex; gap: 8px; align-items: center;"><input type="radio" name="o"> Use <select style="border: 1px solid #D9D6CF; border-radius: 8px; padding: 6px 10px; background: #FFFFFF;"><option>Relax</option></select></label>
+    </fieldset>
+  </div>
+  <div style="border-top: 1px solid #EFEDE8; padding-top: 12px; display: flex; flex-direction: column; gap: 8px;">
+    <div style="display: flex; gap: 8px; align-items: center;"><strong>Guest dimmer</strong><span style="background: #FBE3D2; color: #8A3A08; border-radius: 4px; padding: 2px 8px; font-weight: 600; font-size: 12px; margin-left: auto;">1 to decide</span></div>
+    <div>Guest room has neither scene.</div>
+    <fieldset style="border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px;">
+      <label style="display: flex; gap: 8px;"><input type="radio" name="g" checked> Leave the button empty (no scene)</label>
+      <label style="display: flex; gap: 8px;"><input type="radio" name="g"> Create both scenes in Guest room</label>
+    </fieldset>
+  </div>
+  <label style="display: flex; gap: 8px; color: #5F5E5A;"><input type="checkbox"> Use the same choice for every switch</label>
+  <div style="display: flex; gap: 8px;"><button type="button" style="border: 1px solid #D9D6CF; background: #FFFFFF; border-radius: 8px; padding: 8px 14px; cursor: pointer;">Cancel</button><button type="button" style="border: 0; background: #B45309; color: #FFFFFF; border-radius: 8px; padding: 9px 16px; font-weight: 600; cursor: pointer;">Add 3 to pending</button></div>
+</aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

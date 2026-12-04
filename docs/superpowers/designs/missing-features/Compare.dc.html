@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Compare backups</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#1B1B1A}
+a{color:#9A4A0B}a:hover{color:#6E3507}
+button,input,select{font:inherit}
+</style>
+</helmet>
+<div style="position: relative; display: flex; flex-wrap: wrap; min-height: 1000px; background: #F6F5F2; font-size: 14px;">
+  <nav aria-label="Main" style="flex: 1 1 200px; max-width: 232px; box-sizing: border-box; padding: 20px 14px; background: #EDEBE6; display: flex; flex-direction: column; gap: 4px;">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 4px 10px 18px;">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="#B45309" stroke-width="3" stroke-dasharray="4 2.3"/><circle cx="12" cy="12" r="4" fill="#B45309"/></svg>
+      <span style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 16px; white-space: nowrap;">Hue Configurator</span>
+    </div>
+    <div style="font-size: 12px; font-weight: 600; color: #5F5E5A; padding: 8px 10px 4px; letter-spacing: .04em;">CONFIGURE</div>
+    <a href="Main.dc.html" style="display: flex; gap: 10px; padding: 10px; border-radius: 8px; color: #1B1B1A; text-decoration: none;">Lights &amp; rooms<span style="margin-left: auto; color: #5F5E5A; font-weight: 400;">40</span></a>
+    <a href="Switches.dc.html" style="display: flex; gap: 10px; padding: 10px; border-radius: 8px; color: #1B1B1A; text-decoration: none;">Switches<span style="margin-left: auto; color: #5F5E5A; font-weight: 400;">14</span></a>
+    <a href="Motion.dc.html" style="display: flex; gap: 10px; padding: 10px; border-radius: 8px; color: #1B1B1A; text-decoration: none;">Motion<span style="margin-left: auto; color: #5F5E5A; font-weight: 400;">4</span></a>
+    <a href="Scenes.dc.html" style="display: flex; gap: 10px; padding: 10px; border-radius: 8px; color: #1B1B1A; text-decoration: none;">Scenes<span style="margin-left: auto; color: #5F5E5A; font-weight: 400;">56</span></a>
+    <a href="Schedules.dc.html" style="display: flex; gap: 10px; padding: 10px; border-radius: 8px; color: #1B1B1A; text-decoration: none;">Schedules<span style="margin-left: auto; color: #5F5E5A; font-weight: 400;">4</span></a>
+    <div style="font-size: 12px; font-weight: 600; color: #5F5E5A; padding: 16px 10px 4px; letter-spacing: .04em;">HARDWARE</div>
+    <a href="Devices.dc.html" style="display: flex; gap: 10px; padding: 10px; border-radius: 8px; color: #1B1B1A; text-decoration: none;">Devices<span style="margin-left: auto; background: #FBE3D2; color: #8A3A08; border-radius: 10px; padding: 1px 8px; font-size: 12px; font-weight: 600;">1 issue</span></a>
+    <a href="Settings.dc.html" aria-current="page" style="display: flex; gap: 10px; padding: 10px; border-radius: 8px; color: #1B1B1A; text-decoration: none; background: #FFFFFF; font-weight: 600;">Settings</a>
+    <div style="margin-top: auto; padding: 12px 10px; border-top: 1px solid #D9D6CF; display: flex; flex-direction: column; gap: 6px;">
+      <button type="button" aria-label="Switch bridge" style="display: flex; align-items: center; gap: 8px; font-weight: 500; border: 1px solid #D9D6CF; background: #FFFFFF; border-radius: 8px; padding: 7px 10px; cursor: pointer; text-align: left;"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 4px; background: #2F7D4A;"></span>Home<span style="margin-left: auto; color: #5F5E5A;">▾</span></button>
+      <div style="color: #5F5E5A; font-size: 12px;">Live updates on · 55 devices</div>
+    </div>
+  </nav>
+  <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column;">
+    <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 28px; border-bottom: 1px solid #E2DFD8; background: #FFFFFF;">
+      <a href="Settings.dc.html" style="text-decoration: none;">← Settings</a><h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600;">Compare</h1>
+      
+      <div style="margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;"><div role="group" style="display: inline-flex; border: 1px solid #D9D6CF; border-radius: 8px; overflow: hidden; background: #FFFFFF;"><button type="button" aria-pressed="true" style="border: 0; background: #1B1B1A; color: #FFFFFF; padding: 7px 14px; cursor: pointer;">Backup ↔ Now</button><button type="button" aria-pressed="false" style="border: 0; background: #FFFFFF; color: #1B1B1A; border-left: 1px solid #D9D6CF; padding: 7px 14px; cursor: pointer;">File ↔ Now</button></div></div>
+    </header>
+    <div style="flex: 1; display: flex; flex-wrap: wrap; align-items: flex-start;">
+      <section style="flex: 999 1 560px; min-width: 0; padding: 20px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px;">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px;">
+          <label style="display: flex; align-items: center; gap: 8px;"><span style="color: #5F5E5A;">From</span><select style="border: 1px solid #D9D6CF; border-radius: 8px; padding: 7px 10px; background: #FFFFFF;"><option>Today 00:41 · before “Allow changes”</option></select></label>
+          <span aria-hidden="true">→</span>
+          <label style="display: flex; align-items: center; gap: 8px;"><span style="color: #5F5E5A;">To</span><select style="border: 1px solid #D9D6CF; border-radius: 8px; padding: 7px 10px; background: #FFFFFF;"><option>Now (live bridge)</option></select></label>
+        </div>
+        <div role="group" aria-label="Filter" style="display: flex; flex-wrap: wrap; gap: 8px;"><button type="button" aria-pressed="true" style="border: 1px solid #1B1B1A; background: #1B1B1A; color: #FFFFFF; border-radius: 16px; padding: 6px 14px; cursor: pointer;">All · 9</button><button type="button" aria-pressed="false" style="border: 1px solid #D9D6CF; background: #FFFFFF; color: #1B1B1A; border-radius: 16px; padding: 6px 14px; cursor: pointer;">Switches · 3</button><button type="button" aria-pressed="false" style="border: 1px solid #D9D6CF; background: #FFFFFF; color: #1B1B1A; border-radius: 16px; padding: 6px 14px; cursor: pointer;">Rooms · 2</button><button type="button" aria-pressed="false" style="border: 1px solid #D9D6CF; background: #FFFFFF; color: #1B1B1A; border-radius: 16px; padding: 6px 14px; cursor: pointer;">Scenes · 2</button><button type="button" aria-pressed="false" style="border: 1px solid #D9D6CF; background: #FFFFFF; color: #1B1B1A; border-radius: 16px; padding: 6px 14px; cursor: pointer;">Motion · 2</button></div>
+        <div style="border: 1px solid #E2DFD8; border-radius: 10px; background: #FFFFFF; overflow-x: auto;"><table style="width: 100%; min-width: 720px; border-collapse: collapse;">
+          <thead><tr style="text-align: left; color: #5F5E5A; font-size: 12px; letter-spacing: .03em;"><th style="padding: 10px 14px;"><input type="checkbox" aria-label="Select all"></th><th style="padding: 10px 8px;">WHAT</th><th style="padding: 10px 8px;">SETTING</th><th style="padding: 10px 8px;">IN BACKUP</th><th style="padding: 10px 8px;">NOW</th></tr></thead>
+          <tbody><tr><td colspan="5" style="padding: 14px 14px 6px; font-size: 12px; font-weight: 600; color: #5F5E5A; letter-spacing: .04em;">SWITCHES</td></tr><tr style="border-top: 1px solid #EFEDE8; background: #FFF8EF;"><td style="padding: 9px 14px; width: 32px;"><input type="checkbox" checked aria-label="Restore Dial Switch Kitchen Button 1 · press"></td>
+<td style="padding: 9px 8px; font-weight: 500;">Dial Switch Kitchen</td><td style="padding: 9px 8px; color: #5F5E5A;">Button 1 · press</td>
+<td style="padding: 9px 8px;"><span style="background: #EDEBE6; border-radius: 4px; padding: 2px 8px;">Bright</span></td>
+<td style="padding: 9px 8px;">→ Evening glow</td></tr><tr style="border-top: 1px solid #EFEDE8;"><td style="padding: 9px 14px; width: 32px;"><input type="checkbox"  aria-label="Restore Dial Switch Kitchen Dial · turn"></td>
+<td style="padding: 9px 8px; font-weight: 500;">Dial Switch Kitchen</td><td style="padding: 9px 8px; color: #5F5E5A;">Dial · turn</td>
+<td style="padding: 9px 8px;"><span style="background: #EDEBE6; border-radius: 4px; padding: 2px 8px;">Kitchen</span></td>
+<td style="padding: 9px 8px;">→ Kitchen + Living room</td></tr><tr style="border-top: 1px solid #EFEDE8; background: #FFF8EF;"><td style="padding: 9px 14px; width: 32px;"><input type="checkbox" checked aria-label="Restore Hallway Kids Switch Button 1 · hold"></td>
+<td style="padding: 9px 8px; font-weight: 500;">Hallway Kids Switch</td><td style="padding: 9px 8px; color: #5F5E5A;">Button 1 · hold</td>
+<td style="padding: 9px 8px;"><span style="background: #EDEBE6; border-radius: 4px; padding: 2px 8px;">Nightlight</span></td>
+<td style="padding: 9px 8px;">→ Off</td></tr><tr><td colspan="5" style="padding: 14px 14px 6px; font-size: 12px; font-weight: 600; color: #5F5E5A; letter-spacing: .04em;">ROOMS &amp; ZONES</td></tr><tr style="border-top: 1px solid #EFEDE8; background: #FFF8EF;"><td style="padding: 9px 14px; width: 32px;"><input type="checkbox" checked aria-label="Restore K1 Room"></td>
+<td style="padding: 9px 8px; font-weight: 500;">K1</td><td style="padding: 9px 8px; color: #5F5E5A;">Room</td>
+<td style="padding: 9px 8px;"><span style="background: #EDEBE6; border-radius: 4px; padding: 2px 8px;">Kitchen</span></td>
+<td style="padding: 9px 8px;">→ Living room</td></tr><tr style="border-top: 1px solid #EFEDE8;"><td style="padding: 9px 14px; width: 32px;"><input type="checkbox"  aria-label="Restore Hue color lamp 1 Zone “Downstairs”"></td>
+<td style="padding: 9px 8px; font-weight: 500;">Hue color lamp 1</td><td style="padding: 9px 8px; color: #5F5E5A;">Zone “Downstairs”</td>
+<td style="padding: 9px 8px;"><span style="background: #EDEBE6; border-radius: 4px; padding: 2px 8px;">Not in zone</span></td>
+<td style="padding: 9px 8px;">→ In zone</td></tr><tr><td colspan="5" style="padding: 14px 14px 6px; font-size: 12px; font-weight: 600; color: #5F5E5A; letter-spacing: .04em;">SCENES</td></tr><tr style="border-top: 1px solid #EFEDE8;"><td style="padding: 9px 14px; width: 32px;"><input type="checkbox"  aria-label="Restore Evening glow · Kitchen Scene"></td>
+<td style="padding: 9px 8px; font-weight: 500;">Evening glow · Kitchen</td><td style="padding: 9px 8px; color: #5F5E5A;">Scene</td>
+<td style="padding: 9px 8px;"><span style="background: #EDEBE6; border-radius: 4px; padding: 2px 8px;">—</span></td>
+<td style="padding: 9px 8px;">→ <span style="background: #E6F2EA; color: #1F5E36; border-radius: 4px; padding: 2px 8px; font-weight: 600; font-size: 12px;">Added</span></td></tr><tr style="border-top: 1px solid #EFEDE8;"><td style="padding: 9px 14px; width: 32px;"><input type="checkbox"  aria-label="Restore Dimmed · Living room Scene"></td>
+<td style="padding: 9px 8px; font-weight: 500;">Dimmed · Living room</td><td style="padding: 9px 8px; color: #5F5E5A;">Scene</td>
+<td style="padding: 9px 8px;"><span style="background: #EDEBE6; border-radius: 4px; padding: 2px 8px;">6 lights</span></td>
+<td style="padding: 9px 8px;">→ <span style="background: #FBE3D2; color: #8A3A08; border-radius: 4px; padding: 2px 8px; font-weight: 600; font-size: 12px;">Deleted</span></td></tr><tr><td colspan="5" style="padding: 14px 14px 6px; font-size: 12px; font-weight: 600; color: #5F5E5A; letter-spacing: .04em;">MOTION</td></tr><tr style="border-top: 1px solid #EFEDE8;"><td style="padding: 9px 14px; width: 32px;"><input type="checkbox"  aria-label="Restore Hallway area Sensitivity"></td>
+<td style="padding: 9px 8px; font-weight: 500;">Hallway area</td><td style="padding: 9px 8px; color: #5F5E5A;">Sensitivity</td>
+<td style="padding: 9px 8px;"><span style="background: #EDEBE6; border-radius: 4px; padding: 2px 8px;">2</span></td>
+<td style="padding: 9px 8px;">→ 3</td></tr><tr style="border-top: 1px solid #EFEDE8;"><td style="padding: 9px 14px; width: 32px;"><input type="checkbox"  aria-label="Restore Hallway area Sensor lights"></td>
+<td style="padding: 9px 8px; font-weight: 500;">Hallway area</td><td style="padding: 9px 8px; color: #5F5E5A;">Sensor lights</td>
+<td style="padding: 9px 8px;"><span style="background: #EDEBE6; border-radius: 4px; padding: 2px 8px;">3 lights</span></td>
+<td style="padding: 9px 8px;">→ 4 lights</td></tr></tbody></table></div>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 10px; background: #1B1B1A; color: #FFFFFF;">
+          <strong>3 selected</strong>
+          <label style="display: flex; align-items: center; gap: 6px; color: #D9D6CF;"><input type="checkbox"> Also switch programs and motion areas back on or off</label>
+          <button type="button" style="margin-left: auto; border: 0; background: #B45309; color: #FFFFFF; border-radius: 8px; padding: 9px 16px; font-weight: 600; cursor: pointer;">Put back 3 settings…</button>
+        </div>
+      </section>
+      <aside style="flex: 1 1 300px; max-width: 340px; box-sizing: border-box; margin: 20px 28px 20px 0; display: flex; flex-direction: column; gap: 14px;">
+        <div style="border: 1px solid #E2DFD8; border-radius: 10px; background: #FFFFFF; padding: 18px; display: flex; flex-direction: column; gap: 10px;">
+          <h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 600; font-size: 16px;">Export your setup</h2>
+          <p style="margin: 0; line-height: 1.5;">Saves one file: rooms, zones, scenes, switch programs and motion settings.</p>
+          <p style="margin: 0; color: #5F5E5A; font-size: 13px; line-height: 1.45;">Not in the file: the bridge key and serial numbers. Safe to share or keep in git.</p>
+          <button type="button" style="border: 1px solid #D9D6CF; background: #FFFFFF; border-radius: 8px; padding: 8px 14px; cursor: pointer; align-self: flex-start;">Export…</button>
+        </div>
+        <div style="border: 1px solid #E2DFD8; border-radius: 10px; background: #FFFFFF; padding: 18px; display: flex; flex-direction: column; gap: 10px;">
+          <h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 600; font-size: 16px;">Import a file</h2>
+          <p style="margin: 0; line-height: 1.5;">Importing never writes anything by itself. It opens this comparison, and you tick what to put on the bridge.</p>
+          <p style="margin: 0; color: #5F5E5A; font-size: 13px; line-height: 1.45;">Lights are matched by name. Lights the file mentions that this bridge doesn’t have are listed and skipped.</p>
+          <button type="button" style="border: 1px solid #D9D6CF; background: #FFFFFF; border-radius: 8px; padding: 8px 14px; cursor: pointer; align-self: flex-start;">Choose file…</button>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

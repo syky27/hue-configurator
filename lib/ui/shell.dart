@@ -8,6 +8,8 @@ import 'devices/devices_screen.dart';
 import 'lights/lights_screen.dart';
 import 'motion/motion_screen.dart';
 import 'scenes/scenes_screen.dart';
+import 'schedules/schedules_screen.dart';
+import 'settings/settings_screen.dart';
 import 'switches/switches_screen.dart';
 import 'theme.dart';
 
@@ -68,6 +70,8 @@ class Shell extends StatelessWidget {
       Section.motion => MotionScreen(state: state),
       Section.scenes => ScenesScreen(state: state),
       Section.devices => DevicesScreen(state: state),
+      Section.schedules => SchedulesScreen(state: state),
+      Section.settings => SettingsScreen(state: state),
     };
   }
 }
@@ -91,6 +95,11 @@ class _Header extends StatelessWidget {
       ),
       Section.scenes => ('Scenes', '${h.ofType('scene').length} scenes'),
       Section.devices => ('Devices', '${h.devices().length} on this bridge'),
+      Section.schedules => (
+        'Schedules',
+        'Run on the bridge, even when this app is closed',
+      ),
+      Section.settings => ('Settings', 'Bridges and backups'),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
@@ -216,6 +225,7 @@ class _Sidebar extends StatelessWidget {
           item(Section.switches, 'Switches', count(h.switches().length)),
           item(Section.motion, 'Motion', count(h.motionAreas().length)),
           item(Section.scenes, 'Scenes', count(h.ofType('scene').length)),
+          item(Section.schedules, 'Schedules', const SizedBox.shrink()),
           label('HARDWARE'),
           item(
             Section.devices,
@@ -241,6 +251,7 @@ class _Sidebar extends StatelessWidget {
                     ),
                   ),
           ),
+          item(Section.settings, 'Settings', const SizedBox.shrink()),
           const Spacer(),
           const Divider(color: C.control),
           Padding(
@@ -273,7 +284,10 @@ class _Sidebar extends StatelessWidget {
                   style: const TextStyle(fontSize: 12, color: C.secondary),
                 ),
                 const SizedBox(height: 6),
-                const Text(notSignify, style: TextStyle(fontSize: 11, color: C.secondary)),
+                const Text(
+                  notSignify,
+                  style: TextStyle(fontSize: 11, color: C.secondary),
+                ),
               ],
             ),
           ),

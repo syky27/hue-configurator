@@ -7,7 +7,7 @@ import '../core/changes/undo_history.dart';
 import '../core/home/home.dart';
 import '../core/safety/write_guard.dart';
 
-enum Section { lights, switches, motion, scenes, devices }
+enum Section { lights, switches, motion, scenes, schedules, devices, settings }
 
 /// Everything the screens share: the bridge, the current home, pending
 /// changes and undo history.
