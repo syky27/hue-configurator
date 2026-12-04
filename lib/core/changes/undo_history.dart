@@ -185,6 +185,9 @@ class UndoLog {
         continue;
       }
       final body = project(was, shape);
+      if (body['participants'] is List) {
+        body['participants'] = [for (final x in body['participants'] as List) {'resource': x['resource']}];
+      }
       final missing = _rids(body).where((x) => !live.containsKey(x)).toSet();
       if (missing.isNotEmpty) {
         warnings.add(

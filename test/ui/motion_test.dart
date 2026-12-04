@@ -64,4 +64,23 @@ void main() {
     expect(c.type, 'motion_area_configuration');
     expect(c.body.keys, ['enabled']);
   });
+
+  testWidgets('changing sensor lights adds a participants update', (t) async {
+    final s = await pumpApp(t, section: Section.motion);
+    await t.tap(find.text('Change sensor lights…'));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(CheckboxListTile, 'Hue ambiance lamp 2'));
+    await t.pump();
+    await t.tap(find.widgetWithText(FilledButton, 'Use 5 lights'));
+    await t.pumpAndSettle();
+    final c = s.changes.pending.single as UpdateResource;
+    expect(c.type, 'motion_area_configuration');
+    expect((c.body['participants'] as List).length, 5);
+  });
+
+  testWidgets('blink sensor lights needs Allow changes', (t) async {
+    await pumpApp(t, section: Section.motion);
+    final b = t.widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Blink sensor lights'));
+    expect(b.onPressed, isNull);
+  });
 }

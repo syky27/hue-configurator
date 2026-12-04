@@ -206,4 +206,18 @@ void main() {
       contains(gone),
     );
   });
+
+  test('motion sensor lights are restored without their status', () {
+    final m = live.firstWhere((r) => r['type'] == 'motion_area_configuration');
+    (m['participants'] as List).removeLast();
+    final s = planRestore(target, live).steps.single as PutStep;
+    expect((s.body['participants'] as List).length, 4);
+    expect((s.body['participants'] as List).first.keys, ['resource']);
+  });
+
+  test('motion sensor health changes are ignored', () {
+    final m = live.firstWhere((r) => r['type'] == 'motion_area_configuration');
+    (m['participants'] as List).first['status'] = {'health': 'unhealthy'};
+    expect(planRestore(target, live).steps, isEmpty);
+  });
 }

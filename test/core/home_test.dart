@@ -125,4 +125,11 @@ void main() {
       {'Concentrate', 'Energize', 'Nightlight', 'Read', 'Relax'},
     );
   });
+
+  test('motion area exposes its sensor devices and all candidate lights', () {
+    final a = h.motionAreas().single;
+    expect(a.sensorDeviceIds.length, 4);
+    expect(h.motionCandidates().length, 40);
+    expect(a.sensorDeviceIds.every(h.motionCandidates().containsKey), isTrue);
+  });
 }

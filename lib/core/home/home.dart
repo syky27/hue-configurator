@@ -67,6 +67,7 @@ class MotionArea {
     required this.enabled,
     required this.health,
     required this.sensorLightNames,
+    required this.sensorDeviceIds,
     required this.convenienceId,
     required this.sensitivity,
     required this.sensitivityMax,
@@ -80,6 +81,9 @@ class MotionArea {
   final bool enabled;
   final String health;
   final List<String> sensorLightNames;
+
+  /// Devices whose lights act as this area's motion sensors.
+  final List<String> sensorDeviceIds;
   final String? convenienceId;
   final int sensitivity;
   final int sensitivityMax;
@@ -275,6 +279,10 @@ class Home {
                   case final String dev)
                 nameOf(dev),
           ],
+          sensorDeviceIds: [
+            for (final p in a['participants'] as List? ?? const [])
+              if (_byId[p['resource']['rid']]?['owner']?['rid'] case final String dev) dev,
+          ],
           convenienceId: conv?['id'] as String?,
           sensitivity: conv?['sensitivity']?['sensitivity'] as int? ?? 0,
           sensitivityMax: conv?['sensitivity']?['sensitivity_max'] as int? ?? 4,
@@ -285,6 +293,12 @@ class Home {
         );
       }(),
   ];
+
+  /// Lights that can act as motion sensors: device id → motion_area_candidate id.
+  Map<String, String> motionCandidates() => {
+        for (final c in ofType('motion_area_candidate'))
+          if (c['owner']?['rid'] case final String dev) dev: c['id'] as String,
+      };
 
   List<DeviceRow> devices() => [
     for (final d in ofType('device'))

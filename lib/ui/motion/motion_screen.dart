@@ -265,17 +265,29 @@ class _MotionScreenState extends State<MotionScreen> {
                         ),
                       ),
                     ),
+                  const SizedBox(height: 8),
+                  Text(
+                    (a.algorithmMode ?? '') == 'mimic_radar'
+                        ? 'Like radar: also notices small movements (sitting, typing), so lights stay on while someone is in the room. More false triggers (pets, next room). Good for rooms people stay in.'
+                        : 'Like PIR: reacts to clear movement, like someone walking through. Fewer false triggers, but lights can go off if you sit still. Good for hallways and stairs.',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: C.secondary,
+                      height: 1.4,
+                    ),
+                  ),
                 ],
               ),
             ),
           ],
         ),
         const SizedBox(height: 18),
-        const SectionLabel('Lights used as sensors · change in the Hue app'),
+        const SectionLabel('Lights used as sensors'),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
           runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             for (final n in a.sensorLightNames)
               Container(
@@ -290,6 +302,19 @@ class _MotionScreenState extends State<MotionScreen> {
                 ),
                 child: Text(n),
               ),
+            OutlinedButton(
+              onPressed: () => _changeSensors(a, h),
+              child: const Text('Change sensor lights…'),
+            ),
+            Tooltip(
+              message: s.bridge.writesEnabled
+                  ? 'Make each sensor light blink'
+                  : 'Blink needs “Allow changes”',
+              child: OutlinedButton(
+                onPressed: s.bridge.writesEnabled ? () => _blink(a, h) : null,
+                child: const Text('Blink sensor lights'),
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 22),
@@ -487,6 +512,117 @@ class _MotionScreenState extends State<MotionScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Future<void> _blink(MotionArea a, Home h) async {
+    final lights = h.lights().where(
+      (l) => a.sensorDeviceIds.contains(l.deviceId),
+    );
+    try {
+      for (final l in lights) {
+        await s.bridge.put('light', l.lightId, {
+          'identify': {'action': 'identify'},
+        });
+      }
+    } catch (e) {
+      if (mounted) toast(context, '$e');
+    }
+  }
+
+  Future<void> _changeSensors(MotionArea a, Home h) async {
+    final candidates = h.motionCandidates();
+    final picked = {...a.sensorDeviceIds};
+    final lights =
+        h.lights().where((l) => candidates.containsKey(l.deviceId)).toList()
+          // lights in the area's room first
+          ..sort(
+            (x, y) => (x.roomId == a.roomId ? 0 : 1).compareTo(
+              y.roomId == a.roomId ? 0 : 1,
+            ),
+          );
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) => AlertDialog(
+          title: Text('Sensor lights of “${a.name}”'),
+          content: SizedBox(
+            width: 460,
+            height: 460,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Pick lights spread around the area. They must stay powered (not switched off at a wall switch) to sense motion. '
+                  'Whether the bridge accepts this change has not been tested yet; if it refuses, nothing changes.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: C.secondary,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Expanded(
+                  child: ListView(
+                    children: [
+                      for (final l in lights)
+                        CheckboxListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          value: picked.contains(l.deviceId),
+                          title: Text(l.name),
+                          subtitle: Text(
+                            l.roomId == null ? '—' : h.nameOf(l.roomId!),
+                          ),
+                          onChanged: (v) => set(
+                            () => v == true
+                                ? picked.add(l.deviceId)
+                                : picked.remove(l.deviceId),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: picked.isEmpty ? null : () => Navigator.pop(c, true),
+              child: Text(
+                'Use ${picked.length} light${picked.length == 1 ? '' : 's'}',
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true ||
+        (picked.length == a.sensorDeviceIds.length &&
+            picked.containsAll(a.sensorDeviceIds))) {
+      return;
+    }
+    s.addChange(
+      UpdateResource(
+        'motion_area_configuration',
+        a.id,
+        {
+          'participants': [
+            for (final d in picked)
+              {
+                'resource': {
+                  'rid': candidates[d],
+                  'rtype': 'motion_area_candidate',
+                },
+              },
+          ],
+        },
+        'Sensor lights of “${a.name}” → ${picked.length} lights',
       ),
     );
   }
