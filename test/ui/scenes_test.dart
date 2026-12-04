@@ -105,4 +105,71 @@ void main() {
     final c = s.changes.pending.single as WriteScene;
     expect(c.sceneId, isNotNull);
   });
+
+  Future<AppState> openColourPicker(WidgetTester t) async {
+    final s = await pumpApp(t, section: Section.scenes);
+    await openGroup(t, 'Hallway');
+    await t.tap(find.text('+ New scene'));
+    await t.pumpAndSettle();
+    await t.tap(
+      find.byKey(ValueKey('scene-check-${lightId(s, 'Hue color lamp 1')}')),
+    );
+    await t.pump();
+    return s;
+  }
+
+  testWidgets('dragging on the wheel updates the hex field live', (t) async {
+    await openColourPicker(t);
+    final wheel = find.byKey(const ValueKey('colour-wheel'));
+    final centre = t.getCenter(wheel);
+    final g = await t.startGesture(
+      centre + const Offset(95, 0),
+    ); // right edge = red
+    await t.pump();
+    expect(
+      t
+          .widget<TextField>(find.byKey(const ValueKey('hex-field')))
+          .controller!
+          .text,
+      '#FF0000',
+    );
+    await g.moveTo(centre + const Offset(-95, 0)); // left edge = cyan
+    await t.pump();
+    expect(
+      t
+          .widget<TextField>(find.byKey(const ValueKey('hex-field')))
+          .controller!
+          .text,
+      '#00FFFF',
+    );
+    await g.up();
+  });
+
+  testWidgets('typing a hex colour applies it to the selected light', (
+    t,
+  ) async {
+    final s = await openColourPicker(t);
+    await t.enterText(find.byKey(const ValueKey('hex-field')), '#FF0000');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pump();
+    await t.tap(find.text('Apply to 1 light'));
+    await t.pump();
+    await t.enterText(find.byKey(const ValueKey('scene-name')), 'Red');
+    await t.tap(find.text('Save scene'));
+    await t.pumpAndSettle();
+    final c = s.changes.pending.single as WriteScene;
+    final a = (c.body['actions'] as List).firstWhere(
+      (x) => x['target']['rid'] == lightId(s, 'Hue color lamp 1'),
+    );
+    expect(a['action']['color']['xy']['x'], closeTo(0.64, 0.01));
+    expect(a['action']['color']['xy']['y'], closeTo(0.33, 0.01));
+  });
+
+  testWidgets('an invalid hex colour is refused with a message', (t) async {
+    await openColourPicker(t);
+    await t.enterText(find.byKey(const ValueKey('hex-field')), '#12G');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pump();
+    expect(find.text('Use #RRGGBB, e.g. #FF8A3D'), findsOneWidget);
+  });
 }

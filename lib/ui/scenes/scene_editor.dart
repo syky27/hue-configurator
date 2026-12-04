@@ -62,7 +62,18 @@ class _SceneEditorState extends State<SceneEditor> {
       rgbToXy(c.r, c.g, c.b),
   ];
   String tab = 'colour';
-  XY? pickXy;
+  Color? pickColor;
+  final hex = TextEditingController();
+  String? hexError;
+  XY? get pickXy => pickColor == null
+      ? null
+      : rgbToXy(pickColor!.r, pickColor!.g, pickColor!.b);
+
+  void _setColor(Color c, {bool fromField = false}) => setState(() {
+    pickColor = c;
+    hexError = null;
+    if (!fromField) hex.text = hexOf(c);
+  });
   int? pickMirek;
   double pickBri = 70;
 
@@ -467,8 +478,48 @@ class _SceneEditorState extends State<SceneEditor> {
           Center(
             child: ColorWheel(
               key: const ValueKey('colour-wheel'),
-              onChanged: (xy) => setState(() => pickXy = xy),
+              value: pickColor,
+              onChanged: _setColor,
             ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: pickColor ?? C.subtle,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: C.control),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TextField(
+                  key: const ValueKey('hex-field'),
+                  controller: hex,
+                  decoration: InputDecoration(
+                    labelText: 'Hex colour',
+                    hintText: '#FF8A3D',
+                    errorText: hexError,
+                  ),
+                  // live: a complete hex moves the wheel marker as you type
+                  onChanged: (v) {
+                    final c = parseHex(v);
+                    if (c != null) _setColor(c, fromField: true);
+                  },
+                  onSubmitted: (v) {
+                    final c = parseHex(v);
+                    if (c == null) {
+                      setState(() => hexError = 'Use #RRGGBB, e.g. #FF8A3D');
+                    } else {
+                      _setColor(c);
+                    }
+                  },
+                ),
+              ),
+            ],
           ),
           Align(
             alignment: Alignment.centerLeft,

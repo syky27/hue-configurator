@@ -21,26 +21,48 @@ Color swatchOfXy(XY c) {
   return Color.from(alpha: 1, red: r, green: g, blue: b);
 }
 
-/// Hue/saturation wheel; reports the picked colour as CIE xy.
-class ColorWheel extends StatefulWidget {
-  const ColorWheel({super.key, required this.onChanged, this.size = 200});
-  final ValueChanged<XY> onChanged;
-  final double size;
-  @override
-  State<ColorWheel> createState() => _ColorWheelState();
+/// "#RRGGBB" for a colour.
+String hexOf(Color c) =>
+    '#${[c.r, c.g, c.b].map((v) => (v * 255).round().clamp(0, 255).toRadixString(16).padLeft(2, '0')).join().toUpperCase()}';
+
+/// Parses "#RRGGBB" or "RRGGBB"; null if it isn't one.
+Color? parseHex(String text) {
+  final t = text.trim().replaceFirst('#', '');
+  if (!RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(t)) return null;
+  return Color(0xFF000000 | int.parse(t, radix: 16));
 }
 
-class _ColorWheelState extends State<ColorWheel> {
-  Offset? _marker;
+/// Hue/saturation wheel. Shows `value` with a marker and reports each picked
+/// colour while dragging.
+class ColorWheel extends StatelessWidget {
+  const ColorWheel({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.size = 200,
+  });
+  final Color? value;
+  final ValueChanged<Color> onChanged;
+  final double size;
 
   void _pick(Offset p) {
-    final r = widget.size / 2;
+    final r = size / 2;
     var d = p - Offset(r, r);
     if (d.distance > r) d = d / d.distance * r;
     final hue = (atan2(d.dy, d.dx) * 180 / pi + 360) % 360;
-    final c = HSVColor.fromAHSV(1, hue, d.distance / r, 1).toColor();
-    setState(() => _marker = d + Offset(r, r));
-    widget.onChanged(rgbToXy(c.r, c.g, c.b));
+    var sat = d.distance / r;
+    if (sat > 0.94) sat = 1; // easy to hit fully saturated colours at the rim
+    onChanged(HSVColor.fromAHSV(1, hue, sat, 1).toColor());
+  }
+
+  Offset? get _marker {
+    if (value == null) return null;
+    final hsv = HSVColor.fromColor(value!);
+    final r = size / 2, a = hsv.hue * pi / 180;
+    return Offset(
+      r + cos(a) * hsv.saturation * r,
+      r + sin(a) * hsv.saturation * r,
+    );
   }
 
   @override
@@ -48,9 +70,10 @@ class _ColorWheelState extends State<ColorWheel> {
     label: 'Colour wheel',
     child: GestureDetector(
       onPanDown: (d) => _pick(d.localPosition),
+      onPanStart: (d) => _pick(d.localPosition),
       onPanUpdate: (d) => _pick(d.localPosition),
       child: CustomPaint(
-        size: Size.square(widget.size),
+        size: Size.square(size),
         painter: _WheelPainter(_marker),
       ),
     ),

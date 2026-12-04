@@ -87,4 +87,19 @@ void main() {
     }
     await shot(t, 'scene_editor_white');
   });
+
+  testWidgets('scene editor colour', (t) async {
+    final s = await pumpApp(t, section: Section.scenes);
+    await t.tap(find.widgetWithText(InkWell, 'Hallway').first);
+    await t.pump();
+    await t.tap(find.text('+ New scene'));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(ValueKey('scene-check-${s.home.lights().firstWhere((l) => l.name == 'Hue color lamp 1').lightId}')));
+    await t.pump();
+    final c = t.getCenter(find.byKey(const ValueKey('colour-wheel')));
+    final g = await t.startGesture(c + const Offset(40, 50));
+    await t.pump();
+    await g.up();
+    await shot(t, 'scene_editor_colour');
+  });
 }
