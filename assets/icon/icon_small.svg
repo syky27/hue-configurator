@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- Simplified for 16 and 32 px: thicker ring, no pointer. -->
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="#1E1E1C"/>
+  <g fill="none" stroke-width="34">
+    <path d="M128 48 A80 80 0 0 1 197 168" stroke="#FF8A3D"/>
+    <path d="M197 168 A80 80 0 0 1 59 168" stroke="#E0577A"/>
+    <path d="M59 168 A80 80 0 0 1 128 48" stroke="#8E5BD6"/>
+  </g>
+  <circle cx="128" cy="128" r="36" fill="#FFF4E6"/>
+</svg>
