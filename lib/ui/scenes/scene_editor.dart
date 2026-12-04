@@ -166,7 +166,8 @@ class _SceneEditorState extends State<SceneEditor> {
           x['metadata']['name'] as String,
       ]);
       if (start.colors.isNotEmpty) palette = start.colors;
-      moving = start.moving;
+      // only colour lights can move; don't switch motion on for none
+      moving = start.moving && _movers.isNotEmpty;
       speed = start.speed;
       pickBri = start.brightness;
     }

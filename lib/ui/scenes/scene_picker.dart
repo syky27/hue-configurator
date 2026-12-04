@@ -131,8 +131,13 @@ class _ScenePickerState extends State<ScenePicker> {
             for (final p in scenePresets)
               _tile(ValueKey('preset-${p.name}'), p.look),
           ])
+        else if (_fromOtherRooms(h) case final rooms when rooms.isNotEmpty)
+          ...rooms
         else
-          ..._fromOtherRooms(h),
+          const Text(
+            'No scenes in other rooms to copy yet.',
+            style: TextStyle(color: C.secondary),
+          ),
       ],
     );
   }

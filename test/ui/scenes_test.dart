@@ -655,4 +655,33 @@ void main() {
     await newEmptyScene(t);
     expect(nameField(t), '');
   });
+
+  testWidgets('a moving look stays still in a room where nothing can move', (
+    t,
+  ) async {
+    final ocean = scenePresets.firstWhere((p) => p.name == 'Ocean').look;
+    final s = await pumpEditor(t, 'PH Bedroom', ocean);
+    expect(
+      t.widget<Switch>(find.byKey(const ValueKey('colours-move'))).value,
+      isFalse,
+    );
+    await t.tap(find.text('Save scene'));
+    await t.pump();
+    final body = (s.changes.pending.single as WriteScene).body;
+    expect(body['auto_dynamic'], isFalse);
+    for (final a in savedActions(s).values) {
+      expect(a['color'], isNull);
+      expect(a['color_temperature']['mirek'], isA<int>());
+    }
+  });
+
+  testWidgets('from other rooms says so when there is nothing to copy', (
+    t,
+  ) async {
+    final rs = loadFixture();
+    final hallway = findNamed(rs, 'room', 'Hallway')['id'];
+    rs.removeWhere((r) => r['type'] == 'scene' && r['group']['rid'] != hallway);
+    await openFromOtherRooms(t, resources: rs);
+    expect(find.text('No scenes in other rooms to copy yet.'), findsOneWidget);
+  });
 }
