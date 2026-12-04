@@ -215,6 +215,12 @@ class Home {
   List<GroupRow> rooms() => _groups('room');
   List<GroupRow> zones() => _groups('zone');
 
+  /// Device ids in a room that have no light (switches, sensors).
+  List<String> otherDevicesIn(String roomId) => [
+    for (final d in _childIds(_byId[roomId] ?? const {}))
+      if (_owned(d, 'light') == null && _byId[d]?['type'] == 'device') d,
+  ];
+
   List<Map<String, dynamic>> scenesIn(String groupId) =>
       ofType('scene').where((s) => s['group']?['rid'] == groupId).toList();
 

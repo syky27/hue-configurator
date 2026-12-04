@@ -34,6 +34,13 @@ class UndoEntry {
   final List<Ref> deleted;
 }
 
+/// Recreates a deleted resource; later steps that refer to [oldId] get the
+/// new id.
+class RecreateStep extends PostStep {
+  RecreateStep(super.type, super.body, super.summary, this.oldId);
+  final String oldId;
+}
+
 class UndoPlan {
   UndoPlan(this.steps, this.conflicts, this.warnings);
   final List<RestoreStep> steps;
@@ -204,37 +211,28 @@ class UndoLog {
     }
 
     final steps = <RestoreStep>[],
+        late = <RestoreStep>[],
         conflicts = <String>[],
         warnings = <String>[];
-    for (final MapEntry(key: rid, value: (type, shape)) in wrote.entries) {
-      final was = before[rid], now = live[rid];
-      if (was == null) continue;
-      if (now == null) {
-        warnings.add('${label(was)} is no longer on the bridge; skipped.');
-        continue;
-      }
-      final body = project(was, shape);
-      if (body['participants'] is List) {
-        body['participants'] = [
-          for (final x in body['participants'] as List)
-            {'resource': x['resource']},
-        ];
-      }
-      final missing = _rids(body).where((x) => !live.containsKey(x)).toSet();
-      if (missing.isNotEmpty) {
-        warnings.add(
-          '${label(was)} refers to ${missing.join(', ')}, which is no longer on the bridge; skipped.',
-        );
-        continue;
-      }
-      if (!jsonEquals(project(now, shape), shape)) {
-        conflicts.add('${label(now)} was changed after this was applied.');
-      }
-      steps.add(PutStep(type, rid, body, 'Put back ${label(was)}'));
-    }
-    for (final d in e.deleted) {
-      final was = before[d.id];
-      if (was == null || live.containsKey(d.id)) continue;
+    bool isGroup(String t) => t == 'room' || t == 'zone';
+    // deleted rooms and zones come back first (with new ids), so the scenes
+    // and programs put back after them can refer to them
+    final gone =
+        e.deleted
+            .where((d) => before[d.id] != null && !live.containsKey(d.id))
+            .toList()
+          ..sort(
+            (a, b) => (isGroup(a.type) ? 0 : 1) - (isGroup(b.type) ? 0 : 1),
+          );
+    final coming = {
+      for (final d in gone)
+        if (isGroup(d.type)) d.id,
+    };
+    bool unknown(String x) => !live.containsKey(x) && !coming.contains(x);
+
+    final recreate = <RecreateStep>[];
+    for (final d in gone) {
+      final was = before[d.id]!;
       const writable = [
         'metadata',
         'group',
@@ -254,33 +252,102 @@ class UndoLog {
       // scenes can keep actions for lights that were removed since; drop those
       if (body['actions'] is List) {
         final acts = body['actions'] as List;
-        final gone = [
+        final lost = [
           for (final a in acts)
             if (!live.containsKey(a['target']?['rid'])) a['target']?['rid'],
         ];
-        if (gone.isNotEmpty) {
+        if (lost.isNotEmpty) {
           body['actions'] = [
             for (final a in acts)
               if (live.containsKey(a['target']?['rid'])) a,
           ];
           warnings.add(
-            '${label(was)}: ${gone.length} light(s) no longer on the bridge were left out.',
+            '${label(was)}: ${lost.length} light(s) no longer on the bridge were left out.',
           );
         }
       }
-      final missing = _rids(body).where((x) => !live.containsKey(x)).toSet();
+      final missing = _rids(body).where(unknown).toSet();
       if (missing.isNotEmpty) {
         warnings.add(
           '${label(was)} refers to ${missing.join(', ')}, which is no longer on the bridge; not recreated.',
         );
         continue;
       }
-      steps.add(PostStep(d.type, body, 'Recreate ${label(was)}'));
+      recreate.add(RecreateStep(d.type, body, 'Recreate ${label(was)}', d.id));
+      coming.add(d.id);
+      if (isGroup(d.type)) {
+        warnings.add(
+          '${label(was)} comes back with a new ID, so Hue app widgets and Home Assistant entities that used it need linking again.',
+        );
+      }
     }
+
+    for (final MapEntry(key: rid, value: (type, shape)) in wrote.entries) {
+      final was = before[rid], now = live[rid];
+      if (was == null || coming.contains(rid)) continue;
+      if (now == null) {
+        warnings.add('${label(was)} is no longer on the bridge; skipped.');
+        continue;
+      }
+      final body = project(was, shape);
+      if (body['participants'] is List) {
+        body['participants'] = [
+          for (final x in body['participants'] as List)
+            {'resource': x['resource']},
+        ];
+      }
+      final missing = _rids(body).where(unknown).toSet();
+      if (missing.isNotEmpty) {
+        warnings.add(
+          '${label(was)} refers to ${missing.join(', ')}, which is no longer on the bridge; skipped.',
+        );
+        continue;
+      }
+      if (!jsonEquals(project(now, shape), shape)) {
+        conflicts.add('${label(now)} was changed after this was applied.');
+      }
+      final refsNew = _rids(body).any((x) => !live.containsKey(x));
+      (refsNew ? late : steps).add(
+        PutStep(type, rid, body, 'Put back ${label(was)}'),
+      );
+    }
+
+    // a recreated room gets back its devices that are not in another room
+    // once the other rooms are put back
+    final roomKids = <String, Object?>{
+      for (final r in live.values)
+        if (r['type'] == 'room') r['id'] as String: r['children'],
+      for (final p in [...steps, ...late])
+        if (p is PutStep && p.type == 'room' && p.body['children'] != null)
+          p.id: p.body['children'],
+    };
+    final taken = {for (final k in roomKids.values) ..._rids(k)};
+    for (final r in recreate.where((r) => isGroup(r.type))) {
+      r.body['children'] = [
+        for (final c in before[r.oldId]!['children'] as List? ?? const [])
+          if (live.containsKey(c['rid']) &&
+              (r.type == 'zone' || !taken.contains(c['rid'])))
+            jsonCopy(c),
+      ];
+    }
+    final putBack = {for (final p in late.whereType<PutStep>()) p.id};
+    for (final p in live.values) {
+      if (p['type'] != 'behavior_instance' || putBack.contains(p['id'])) {
+        continue;
+      }
+      for (final r in recreate.where((r) => isGroup(r.type))) {
+        if (_rids(p['configuration']).contains(r.oldId)) {
+          warnings.add(
+            '${label(p)} still points at the deleted ${label(before[r.oldId]!)}; point it again after undo.',
+          );
+        }
+      }
+    }
+
     for (final c in e.created) {
       final now = live[c.id];
       if (now == null) continue;
-      steps.add(
+      late.add(
         DeleteStep(
           c.type,
           c.id,
@@ -288,20 +355,36 @@ class UndoLog {
         ),
       );
     }
-    return UndoPlan(steps, conflicts, warnings);
+    return UndoPlan([...steps, ...recreate, ...late], conflicts, warnings);
   }
 
   /// Writes an undo plan. A fully successful undo removes the entry.
   Future<List<String>> applyUndo(String id, UndoPlan plan, Bridge b) async {
     final failures = <String>[];
+    // old id → id of the resource recreated in its place
+    final ids = <String, String>{};
+    Map<String, dynamic> withNewIds(Map<String, dynamic> body) => ids.isEmpty
+        ? body
+        : jsonDecode(
+                ids.entries.fold(
+                  jsonEncode(body),
+                  (s, e) => s.replaceAll('"${e.key}"', '"${e.value}"'),
+                ),
+              )
+              as Map<String, dynamic>;
     for (final s in plan.steps) {
       try {
-        if (s is DeleteStep &&
+        if (s is RecreateStep) {
+          ids[s.oldId] = await b.post(s.type, withNewIds(s.body));
+        } else if (s is DeleteStep &&
             (s.type == 'room' || s.type == 'zone' || s.type == 'scene') &&
             b is GuardedBridge) {
           await b.confirmedDelete(s.type, s.id);
         } else {
-          failures.addAll(await applyRestore(RestorePlan([s], const []), b));
+          final step = s is PutStep
+              ? PutStep(s.type, s.id, withNewIds(s.body), s.summary)
+              : s;
+          failures.addAll(await applyRestore(RestorePlan([step], const []), b));
         }
       } catch (err) {
         failures.add('${s.summary}: $err');

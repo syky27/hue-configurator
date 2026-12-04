@@ -236,6 +236,24 @@ class DeleteScene extends Change {
   List<Op> ops(Home h) => [Op('DELETE', 'scene', sceneId, const {})];
 }
 
+/// Deletes a room or zone. The bridge deletes the group's scenes with it, so
+/// they are deleted first, one by one, to record each for undo. Undo
+/// recreates all of them (with new ids).
+class DeleteGroup extends Change {
+  DeleteGroup(this.type, this.groupId, {required this.name});
+  final String type; // room | zone
+  final String groupId;
+  final String name;
+  @override
+  String get summary => 'Delete $type “$name” and its scenes';
+  @override
+  List<Op> ops(Home h) => [
+    for (final s in h.scenesIn(groupId))
+      Op('DELETE', 'scene', s['id'] as String, const {}),
+    Op('DELETE', type, groupId, const {}),
+  ];
+}
+
 /// Creates (`id` null) or rewrites a schedule (`behavior_instance`).
 /// `body` is the full POST body; a PUT sends all of it but `type` and `script_id`.
 class WriteSchedule extends Change {
