@@ -331,6 +331,52 @@ class PasteResult {
   final bool skipEmptiesButton;
 }
 
+const _wallModule = 'Hue wall switch module';
+
+/// Holding a button is reported: every model except a wall switch module
+/// wired to rockers (a rocker only flips).
+bool canHold(SwitchRow r) =>
+    r.model != _wallModule || (r.mode?.endsWith('pushbutton') ?? false);
+
+/// A hold can dim (keeps dimming while held). For a wall switch module in
+/// push button mode this is untested on a real bridge.
+bool canDim(SwitchRow r) =>
+    (switchModels[r.model]?.dims ?? false) ||
+    (r.model == _wallModule && canHold(r));
+
+Map<String, dynamic>? _inputConfig(SwitchRow r, Home h) => h
+    .ofType('switch_input_configuration')
+    .where((x) => x['owner']?['rid'] == r.deviceId)
+    .firstOrNull;
+
+/// Modes the bridge lists for a wall switch module; empty for other switches.
+List<String> switchModesOf(SwitchRow r, Home h) => [
+  for (final m
+      in _inputConfig(r, h)?['switch_mode']?['mode_values'] as List? ??
+          const [])
+    m as String,
+];
+
+/// `set` once the module uses its mode; something else (e.g. `changing`)
+/// while a battery module has not picked up a new one yet.
+String? switchModeStatus(SwitchRow r, Home h) =>
+    _inputConfig(r, h)?['switch_mode']?['status'] as String?;
+
+/// Sets what is wired to a wall switch module. Null when it already has that
+/// mode or has no input configuration. Untested on a real bridge.
+UpdateResource? setSwitchMode(SwitchRow r, String mode, Home h) {
+  final cfg = _inputConfig(r, h);
+  if (cfg == null || r.mode == mode) return null;
+  return UpdateResource(
+    'switch_input_configuration',
+    cfg['id'] as String,
+    {
+      'switch_mode': {'mode': mode},
+    },
+    'Set “${r.name}” to ${modeLabel(mode)}',
+  );
+}
+
 String modeLabel(String? mode) => switch (mode) {
   'switch_single_rocker' => 'single rocker',
   'switch_dual_rocker' => 'dual rocker',

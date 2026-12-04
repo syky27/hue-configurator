@@ -262,7 +262,7 @@ class _CellEditorState extends State<CellEditor> {
           ],
         ),
         const SizedBox(height: 12),
-        if (!_dial) ...[
+        if (!_dial && widget.targets.every(canHold)) ...[
           SegmentedButton<String>(
             segments: const [
               ButtonSegment(value: 'on_short_release', label: Text('Press')),
@@ -311,9 +311,7 @@ class _CellEditorState extends State<CellEditor> {
               for (final k in EventKind.values)
                 if (!dimKinds.contains(k) ||
                     _kind == k ||
-                    widget.targets.every(
-                      (t) => switchModels[t.model]?.dims ?? false,
-                    ))
+                    widget.targets.every(canDim))
                   ChoiceChip(
                     label: Text(eventKindLabels[k]!),
                     selected: _kind == k,

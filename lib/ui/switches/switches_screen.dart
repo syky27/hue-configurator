@@ -413,14 +413,7 @@ class _SwitchesScreenState extends State<SwitchesScreen> {
               ],
             ),
           ),
-          if (wall)
-            SizedBox(
-              width: 120,
-              child: Text(
-                _mode(r.mode),
-                style: const TextStyle(color: C.secondary),
-              ),
-            ),
+          if (wall) SizedBox(width: 120, child: _modeMenu(r)),
           for (var i = 0; i < labels.length; i++)
             Expanded(
               child: Padding(
@@ -445,6 +438,43 @@ class _SwitchesScreenState extends State<SwitchesScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// What is wired to a wall switch module; changing it is a pending change.
+  Widget _modeMenu(SwitchRow r) {
+    final h = s.preview;
+    final st = switchModeStatus(r, h);
+    final waiting = st != null && st != 'set';
+    return PopupMenuButton<String>(
+      key: ValueKey('mode-${r.deviceId}'),
+      tooltip: waiting
+          ? 'The module picks up its new mode the next time it is pressed'
+          : 'What is wired to the module',
+      onSelected: (m) {
+        final c = setSwitchMode(r, m, h);
+        if (c == null) return;
+        s.addChange(c);
+        if (m.contains('dual') != (r.mode?.contains('dual') ?? false)) {
+          toast(
+            context,
+            'The number of buttons changes once this is applied; set up the new button then.',
+          );
+        }
+      },
+      itemBuilder: (_) => [
+        for (final m in switchModesOf(r, h))
+          PopupMenuItem(
+            value: m,
+            child: Text(
+              '${modeLabel(m)[0].toUpperCase()}${modeLabel(m).substring(1)}',
+            ),
+          ),
+      ],
+      child: Text(
+        '${_mode(r.mode)}${waiting ? ' (waiting)' : ''} ▾',
+        style: const TextStyle(color: C.secondary),
       ),
     );
   }

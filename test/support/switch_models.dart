@@ -189,3 +189,19 @@ List<Map<String, dynamic>> withNewModels() {
   );
   return rs;
 }
+
+/// `rs` with the wall switch module `name` set to `mode` (e.g.
+/// `switch_single_pushbutton`).
+List<Map<String, dynamic>> withSwitchMode(
+  List<Map<String, dynamic>> rs,
+  String name,
+  String mode,
+) {
+  final d = findNamed(rs, 'device', name);
+  rs.firstWhere(
+    (x) =>
+        x['type'] == 'switch_input_configuration' &&
+        x['owner']['rid'] == d['id'],
+  )['switch_mode']['mode'] = mode;
+  return rs;
+}

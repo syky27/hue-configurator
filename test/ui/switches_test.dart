@@ -8,6 +8,7 @@ import 'package:hue_setup/ui/app_state.dart';
 
 import '../support/app.dart';
 import '../support/fixture.dart';
+import '../support/switch_models.dart';
 
 void main() {
   String dev(AppState s, String n) =>
@@ -191,5 +192,60 @@ void main() {
       final id = row.buttonIds[c]!;
       expect(jsonEncode(pasted[id]), jsonEncode(own[id]), reason: 'button $c');
     }
+  });
+
+  testWidgets('a rocker module offers no Hold', (t) async {
+    final s = await pumpApp(t, section: Section.switches);
+    final id = dev(s, 'Hue wall switch module 10');
+    await t.tap(find.byKey(ValueKey('cell-$id-0')));
+    await t.pumpAndSettle();
+    expect(find.text('Rocker 1 · Hue wall switch module 10'), findsOneWidget);
+    expect(find.widgetWithText(SegmentedButton<String>, 'Hold'), findsNothing);
+    expect(find.widgetWithText(ChoiceChip, 'Brighter'), findsNothing);
+  });
+
+  testWidgets('a module can be switched to push button', (t) async {
+    final s = await pumpApp(t, section: Section.switches);
+    final id = dev(s, 'Hue wall switch module 10');
+    await t.ensureVisible(find.byKey(ValueKey('mode-$id')));
+    await t.tap(find.byKey(ValueKey('mode-$id')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Single push button').last);
+    await t.pumpAndSettle();
+    final c = s.changes.pending.single as UpdateResource;
+    expect(c.type, 'switch_input_configuration');
+    expect(c.body['switch_mode']['mode'], 'switch_single_pushbutton');
+    expect(
+      s.preview.switches().firstWhere((x) => x.deviceId == id).mode,
+      'switch_single_pushbutton',
+    );
+  });
+
+  testWidgets('a push button module dims while held', (t) async {
+    final s = await pumpApp(
+      t,
+      section: Section.switches,
+      resources: withSwitchMode(
+        loadFixture(),
+        'Hue wall switch module 10',
+        'switch_single_pushbutton',
+      ),
+    );
+    final id = dev(s, 'Hue wall switch module 10');
+    await t.tap(find.byKey(ValueKey('cell-$id-0')));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(SegmentedButton<String>, 'Hold'));
+    await t.tap(find.text('Hold').last);
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(ChoiceChip, 'Brighter'));
+    await t.pump();
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    final w = s.changes.pending.whereType<WriteProgram>().single;
+    final row = s.home.switches().firstWhere((x) => x.deviceId == id);
+    final entry = (w.configuration['buttons'] as Map)[row.buttonIds[1]] as Map;
+    expect(entry['on_repeat'], {'action': 'dim_up'});
+    expect(entry['on_long_press'], isNull);
+    expect(entry['on_short_release'], isNotNull);
   });
 }
