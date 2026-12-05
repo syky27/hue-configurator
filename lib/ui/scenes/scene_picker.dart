@@ -40,6 +40,7 @@ class _ScenePickerState extends State<ScenePicker> {
             SizedBox(
               height: 44,
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   for (final c in look.colors)
                     Expanded(child: ColoredBox(color: swatchOfXy(c))),

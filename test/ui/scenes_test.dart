@@ -589,6 +589,21 @@ void main() {
     expect(nameField(t), 'Ocean');
   });
 
+  testWidgets('gallery tiles show their colours', (t) async {
+    await pumpApp(t, section: Section.scenes);
+    await openGroup(t, 'Hallway');
+    await t.tap(find.text('+ New scene'));
+    await t.pumpAndSettle();
+    final strips = find.descendant(
+      of: find.byKey(const ValueKey('preset-Ocean')),
+      matching: find.byType(ColoredBox),
+    );
+    expect(strips, findsWidgets);
+    for (final e in strips.evaluate()) {
+      expect(e.size!.height, greaterThan(0));
+    }
+  });
+
   Future<AppState> openFromOtherRooms(
     WidgetTester t, {
     List<Map<String, dynamic>>? resources,
