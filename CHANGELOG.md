@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-05
+
 ### Added
 - Lights & rooms: rename lights inline or many in sequence, and move lights, switches and sensors between rooms and zones.
 - Lights & rooms: create, rename and delete rooms and zones from the ••• menu; deleting shows what goes with the room first.
