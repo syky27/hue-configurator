@@ -40,9 +40,11 @@ If you use Home Assistant: renaming on the bridge can change names shown in Home
 
 ```sh
 brew tap syky27/hue-configurator https://github.com/syky27/hue-configurator
-brew trust --cask syky27/hue-configurator/hue-configurator   # one-time: Homebrew asks you to trust third-party taps
+brew trust syky27/hue-configurator
 brew install --cask hue-configurator
 ```
+
+`brew trust` is needed once: Homebrew refuses to load casks from a tap you have not trusted ("Refusing to load cask … from untrusted tap").
 
 Or download the signed `.dmg` from [Releases](https://github.com/syky27/hue-configurator/releases). Upgrade with `brew upgrade --cask hue-configurator`.
 

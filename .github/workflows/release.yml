@@ -241,8 +241,9 @@ jobs:
 
           - **macOS** (Apple Silicon and Intel): `hue-configurator-*.dmg`, signed with
             a Developer ID and notarized by Apple. Or with Homebrew:
-            `brew tap syky27/hue-configurator https://github.com/syky27/hue-configurator`
-            then `brew install --cask hue-configurator`.
+            `brew tap syky27/hue-configurator https://github.com/syky27/hue-configurator`,
+            `brew trust syky27/hue-configurator` (once), then
+            `brew install --cask hue-configurator`.
           - **Windows**: `hue-configurator-*-setup.exe`. Not code-signed yet:
             SmartScreen may warn about an unknown publisher (More info → Run anyway).
           - **Linux**: `hue-configurator-*-x86_64.AppImage`. `chmod +x` it and run;
