@@ -216,13 +216,15 @@ jobs:
     permissions:
       contents: write
     steps:
+      # checkout first: it empties the workspace, so a dist/ downloaded before it is lost
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: CHANGELOG.md
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
-      - uses: actions/checkout@v4
-        with:
-          sparse-checkout: CHANGELOG.md
+      - run: ls -l dist
       - name: Release notes from CHANGELOG.md
         env:
           TAG: ${{ github.ref_name }}
