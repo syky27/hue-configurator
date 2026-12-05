@@ -92,9 +92,11 @@ packages:
   dart_hue:
     dependency: "direct main"
     description:
-      path: "../dart_hue"
-      relative: true
-    source: path
+      path: "."
+      ref: master
+      resolved-ref: "7d7cdf519e0657386f92ba3484ae5ef46cf1340d"
+      url: "https://github.com/syky27/dart_hue"
+    source: git
     version: "3.0.1"
   dtls2:
     dependency: transitive

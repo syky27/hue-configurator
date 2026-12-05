@@ -38,7 +38,9 @@ dependencies:
   path_provider: ^2.1.6
   args: ^2.7.0
   dart_hue:
-    path: ../dart_hue
+    git:
+      url: https://github.com/syky27/dart_hue
+      ref: master
   file_selector: ^1.1.0
 
 dev_dependencies:
