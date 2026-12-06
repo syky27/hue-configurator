@@ -373,6 +373,12 @@ void main() {
     await t.tap(find.byKey(const ValueKey('palette-add')));
     await t.pumpAndSettle();
     final wheel = find.byKey(const ValueKey('palette-wheel'));
+    // the dialog must not stretch the wheel past the size it picks on
+    final paint = find.descendant(
+      of: wheel,
+      matching: find.byType(CustomPaint),
+    );
+    expect(t.getSize(paint), const Size(200, 200));
     await t.tapAt(t.getCenter(wheel) + const Offset(95, 0)); // red
     await t.pump();
     await t.tap(find.widgetWithText(FilledButton, 'Add'));

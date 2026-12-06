@@ -66,15 +66,19 @@ class ColorWheel extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: 'Colour wheel',
-    child: GestureDetector(
-      onPanDown: (d) => _pick(d.localPosition),
-      onPanStart: (d) => _pick(d.localPosition),
-      onPanUpdate: (d) => _pick(d.localPosition),
-      child: CustomPaint(
-        size: Size.square(size),
-        painter: _WheelPainter(_marker),
+  // Center: a parent that stretches (a dialog) must not resize the wheel,
+  // or what is drawn and what is picked stop matching
+  Widget build(BuildContext context) => Center(
+    child: Semantics(
+      label: 'Colour wheel',
+      child: GestureDetector(
+        onPanDown: (d) => _pick(d.localPosition),
+        onPanStart: (d) => _pick(d.localPosition),
+        onPanUpdate: (d) => _pick(d.localPosition),
+        child: SizedBox.square(
+          dimension: size,
+          child: CustomPaint(painter: _WheelPainter(_marker)),
+        ),
       ),
     ),
   );
