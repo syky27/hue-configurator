@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-06
+
 ### Added
 - Scenes: **Play colours** on a scene card shows the scene with its colours moving.
 - Scenes: a + button on the palette adds a colour.
@@ -9,6 +11,9 @@
 ### Changed
 - Scenes: clicking a palette colour gives it to the ticked lights; the small × removes it (clicking used to remove it).
 - Scenes: clicking a light's colour in the table selects just that light, so its colour can be set on the right.
+
+### Fixed
+- Scenes: the colour wheel in the Add a colour dialog now picks the colour you click.
 
 ## [1.0.0] - 2026-12-05
 
