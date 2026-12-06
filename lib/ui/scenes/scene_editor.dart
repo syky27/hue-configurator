@@ -195,6 +195,54 @@ class _SceneEditorState extends State<SceneEditor> {
     setState(() => settings.addAll(out));
   }
 
+  /// Gives the ticked lights a palette colour (white-only lights get the
+  /// nearest warmth when the scene is written).
+  void _give(XY c) {
+    if (selected.isEmpty) {
+      toast(
+        context,
+        'Tick lights in the table first, then click a palette colour to give it to them.',
+      );
+      return;
+    }
+    setState(() {
+      for (final id in selected) {
+        settings[id] = settings[id]!.copyWith(on: true, xy: c);
+      }
+    });
+  }
+
+  Future<void> _addColour() async {
+    Color? c = pickColor;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => StatefulBuilder(
+        builder: (d, set) => AlertDialog(
+          title: const Text('Add a colour to the palette'),
+          content: ColorWheel(
+            key: const ValueKey('palette-wheel'),
+            value: c,
+            onChanged: (v) => set(() => c = v),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(d, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: c == null ? null : () => Navigator.pop(d, true),
+              child: const Text('Add'),
+            ),
+          ],
+        ),
+      ),
+    );
+    final picked = c;
+    if (ok == true && picked != null && mounted) {
+      setState(() => palette.add(rgbToXy(picked.r, picked.g, picked.b)));
+    }
+  }
+
   void _apply() {
     setState(() {
       for (final id in selected) {
@@ -398,7 +446,7 @@ class _SceneEditorState extends State<SceneEditor> {
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'Tick lights to change them together · “Try on” uses the ticked lights (all if none) · each light only gets what it can show',
+                      'Tick lights, then click a palette colour or set one on the right · click a light’s colour to set just that light · “Try on” uses the ticked lights (all if none) · each light only gets what it can show',
                       style: TextStyle(fontSize: 12, color: C.secondary),
                     ),
                   ],
@@ -469,7 +517,7 @@ class _SceneEditorState extends State<SceneEditor> {
             padding: const EdgeInsets.only(top: 6),
             child: Text(
               '${movers == ids.length ? 'Moves on all ${ids.length} lights.' : 'Moves on $movers of ${ids.length} lights. Lights that can’t change colour, and lights that are off, stay still.'} '
-              '“Try on” shows still colours; they move once the scene is saved and switched on.',
+              '“Try on” shows still colours. To see them move, save the scene, apply the changes, then press “Play colours” on its card.',
               style: const TextStyle(fontSize: 12, color: C.secondary),
             ),
           ),
@@ -529,17 +577,60 @@ class _SceneEditorState extends State<SceneEditor> {
     children: [
       const SectionLabel('Palette'),
       for (var i = 0; i < palette.length; i++)
-        Tooltip(
-          message: 'Remove from palette',
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: () => setState(() => palette.removeAt(i)),
-            child: CircleAvatar(
-              radius: 15,
-              backgroundColor: swatchOfXy(palette[i]),
+        Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Tooltip(
+              message: selected.isEmpty
+                  ? 'Tick lights, then click a colour to give it to them'
+                  : 'Give this colour to the ${selected.length} ticked light${selected.length == 1 ? '' : 's'}',
+              child: InkWell(
+                key: ValueKey('palette-$i'),
+                customBorder: const CircleBorder(),
+                onTap: () => _give(palette[i]),
+                child: CircleAvatar(
+                  radius: 15,
+                  backgroundColor: swatchOfXy(palette[i]),
+                ),
+              ),
             ),
+            Positioned(
+              right: -7,
+              top: -7,
+              child: Tooltip(
+                message: 'Remove from palette',
+                child: InkWell(
+                  key: ValueKey('palette-remove-$i'),
+                  customBorder: const CircleBorder(),
+                  onTap: () => setState(() => palette.removeAt(i)),
+                  child: Container(
+                    width: 18,
+                    height: 18,
+                    decoration: BoxDecoration(
+                      color: C.panel,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: C.control),
+                    ),
+                    child: const Icon(Icons.close, size: 12),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      Tooltip(
+        message: 'Add a colour to the palette',
+        child: InkWell(
+          key: const ValueKey('palette-add'),
+          customBorder: const CircleBorder(),
+          onTap: _addColour,
+          child: const CircleAvatar(
+            radius: 15,
+            backgroundColor: C.subtle,
+            child: Icon(Icons.add, size: 18),
           ),
         ),
+      ),
       const SizedBox(width: 12),
       OutlinedButton(
         onPressed: palette.isEmpty ? null : () => _spread(ids),
@@ -689,7 +780,18 @@ class _SceneEditorState extends State<SceneEditor> {
                     decoration: gradientBar(s.gradient!),
                   )
                 else
-                  box(swatchOf(s), 44),
+                  Tooltip(
+                    message: 'Set this light’s colour',
+                    child: InkWell(
+                      key: ValueKey('scene-colour-$id'),
+                      onTap: () => setState(
+                        () => selected
+                          ..clear()
+                          ..add(id),
+                      ),
+                      child: box(swatchOf(s), 44),
+                    ),
+                  ),
                 if (moving && !c.color)
                   const Flexible(
                     child: Text(
@@ -711,7 +813,7 @@ class _SceneEditorState extends State<SceneEditor> {
       return const Padding(
         padding: EdgeInsets.all(20),
         child: Text(
-          'Select lights in the table to set their colour, warmth or brightness, or use the palette.',
+          'Tick lights in the table (or click a light’s colour) to set their colour, warmth or brightness here. With lights ticked, clicking a palette colour gives it to them.',
           style: TextStyle(color: C.secondary, height: 1.5),
         ),
       );

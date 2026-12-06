@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hue_setup/core/changes/change_set.dart';
 import 'package:hue_setup/core/scenes/presets.dart';
+import 'package:hue_setup/core/scenes/scene_model.dart';
 import 'package:hue_setup/ui/app_state.dart';
 import 'package:hue_setup/ui/scenes/scene_editor.dart';
 import 'package:hue_setup/ui/theme.dart';
@@ -319,6 +320,88 @@ void main() {
     final c = s.changes.pending.single as WriteScene;
     expect(c.body['auto_dynamic'], isFalse);
     expect(c.body.containsKey('palette'), isFalse);
+  });
+
+  testWidgets('a palette colour goes to the ticked lights', (t) async {
+    final s = await pumpApp(t, section: Section.scenes);
+    await openGroup(t, 'Hallway');
+    await newEmptyScene(t);
+    // nothing ticked: it says what to do
+    await t.tap(find.byKey(const ValueKey('palette-0')));
+    await t.pump();
+    expect(
+      find.textContaining('Tick lights in the table first'),
+      findsOneWidget,
+    );
+    final lamp = lightId(s, 'Hue color lamp 1');
+    // clicking a light's colour ticks just that light
+    await t.tap(find.byKey(ValueKey('scene-colour-$lamp')));
+    await t.pump();
+    expect(find.text('1 light selected'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('palette-0')));
+    await t.pump();
+    await t.enterText(find.byKey(const ValueKey('scene-name')), 'Orange');
+    await t.tap(find.text('Save scene'));
+    await t.pumpAndSettle();
+    final c = s.changes.pending.single as WriteScene;
+    final a = (c.body['actions'] as List).firstWhere(
+      (x) => x['target']['rid'] == lamp,
+    );
+    final want = rgbToXy(1, 0x8A / 255, 0x3D / 255); // first default colour
+    expect(a['action']['color']['xy']['x'], closeTo(want.x, 0.001));
+    expect(a['action']['color']['xy']['y'], closeTo(want.y, 0.001));
+  });
+
+  testWidgets('the palette adds and removes colours', (t) async {
+    await pumpApp(t, section: Section.scenes);
+    await openGroup(t, 'Hallway');
+    await newEmptyScene(t);
+    int count() => find
+        .byWidgetPredicate(
+          (w) =>
+              w.key is ValueKey<String> &&
+              RegExp(
+                r'^palette-\d+$',
+              ).hasMatch((w.key as ValueKey<String>).value),
+        )
+        .evaluate()
+        .length;
+    expect(count(), 4);
+    await t.tap(find.byKey(const ValueKey('palette-remove-0')));
+    await t.pump();
+    expect(count(), 3);
+    await t.tap(find.byKey(const ValueKey('palette-add')));
+    await t.pumpAndSettle();
+    final wheel = find.byKey(const ValueKey('palette-wheel'));
+    await t.tapAt(t.getCenter(wheel) + const Offset(95, 0)); // red
+    await t.pump();
+    await t.tap(find.widgetWithText(FilledButton, 'Add'));
+    await t.pumpAndSettle();
+    expect(count(), 4);
+  });
+
+  testWidgets('play colours recalls a moving scene once it is applied', (
+    t,
+  ) async {
+    final s = await pumpApp(t, section: Section.scenes);
+    await t.runAsync(() => s.bridge.enableWrites());
+    await openGroup(t, 'Hallway');
+    await newEmptyScene(t);
+    await t.tap(find.byKey(const ValueKey('colours-move')));
+    await t.enterText(find.byKey(const ValueKey('scene-name')), 'Drift');
+    await t.tap(find.text('Save scene'));
+    await t.pumpAndSettle();
+    final play = find.byKey(const ValueKey('play-Drift'));
+    expect(play, findsNothing); // a new scene shows once it is applied
+    await t.runAsync(() => s.applyChanges());
+    await settleIo(t);
+    await t.tap(play);
+    await settleIo(t);
+    final w = lastFake.writes.last;
+    expect((w.method, w.type), ('PUT', 'scene'));
+    expect(w.body, {
+      'recall': {'action': 'dynamic_palette'},
+    });
   });
 
   testWidgets(

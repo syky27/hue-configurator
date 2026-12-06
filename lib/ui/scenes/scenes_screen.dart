@@ -218,6 +218,20 @@ class _ScenesScreenState extends State<ScenesScreen> {
                       }),
                       child: const Text('Edit'),
                     ),
+                    // one colour has nothing to move between
+                    if (dynamicFromScene(sc).palette.length > 1)
+                      Tooltip(
+                        message: s.bridge.writesEnabled
+                            ? 'Show this scene with its colours moving'
+                            : 'Needs “Allow changes”',
+                        child: OutlinedButton(
+                          key: ValueKey('play-$n'),
+                          onPressed: s.bridge.writesEnabled
+                              ? () => _play(sc)
+                              : null,
+                          child: const Text('Play colours'),
+                        ),
+                      ),
                     OutlinedButton(
                       key: ValueKey('copy-$n'),
                       onPressed: () => _copy(sc, g, h),
@@ -237,6 +251,21 @@ class _ScenesScreenState extends State<ScenesScreen> {
         ],
       ),
     );
+  }
+
+  /// Recalls the scene with its palette moving; only lights change.
+  Future<void> _play(Map<String, dynamic> sc) async {
+    final n = sc['metadata']['name'] as String;
+    try {
+      await s.bridge.tryLights([
+        Op('PUT', 'scene', sc['id'] as String, {
+          'recall': {'action': 'dynamic_palette'},
+        }),
+      ]);
+      if (mounted) toast(context, 'Playing “$n”.');
+    } catch (e) {
+      if (mounted) toast(context, 'Could not play “$n”: $e');
+    }
   }
 
   Future<void> _copy(Map<String, dynamic> sc, String from, Home h) async {
