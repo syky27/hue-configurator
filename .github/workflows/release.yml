@@ -8,6 +8,11 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to rebuild
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -31,13 +36,22 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
 
       - name: Version from tag
         id: ver
         shell: bash
+        env:
+          REQUESTED_TAG: ${{ inputs.tag }}
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-            TAG="$GITHUB_REF_NAME"; RAW="${TAG#v}"; VERSION="${RAW%%+*}"
+          if [[ -n "$REQUESTED_TAG" || "$GITHUB_REF" == refs/tags/* ]]; then
+            TAG="${REQUESTED_TAG:-$GITHUB_REF_NAME}"
+            if [[ ! "$TAG" =~ ^v[0-9]+[.][0-9]+[.][0-9]+([-+][0-9A-Za-z.+-]+)?$ ]]; then
+              echo "::error::Invalid release tag"
+              exit 1
+            fi
+            RAW="${TAG#v}"; VERSION="${RAW%%+*}"
           else
             V=$(grep '^version:' pubspec.yaml | sed 's/version:[[:space:]]*//')
             VERSION="${V%%+*}"; TAG="${GITHUB_REF_NAME//\//-}-dev"
@@ -50,6 +64,19 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev file
+
+      - name: Install unzip
+        if: matrix.target == 'windows'
+        shell: pwsh
+        run: |
+          choco install unzip -y --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Join-Path $env:ChocolateyInstall 'bin' >> $env:GITHUB_PATH
+
+      - name: Verify unzip in Git Bash
+        if: matrix.target == 'windows'
+        shell: bash
+        run: unzip -v
 
       - uses: subosito/flutter-action@v2
         with:
@@ -211,7 +238,7 @@ jobs:
 
   release:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/')
+    if: inputs.tag || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -219,6 +246,7 @@ jobs:
       # checkout first: it empties the workspace, so a dist/ downloaded before it is lost
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
           sparse-checkout: CHANGELOG.md
       - uses: actions/download-artifact@v4
         with:
@@ -227,7 +255,7 @@ jobs:
       - run: ls -l dist
       - name: Release notes from CHANGELOG.md
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
           V="${TAG#v}"; V="${V%%+*}"
@@ -255,6 +283,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: dist/hue-configurator-*
+          tag_name: ${{ inputs.tag || github.ref_name }}
           draft: true
           fail_on_unmatched_files: true
           body_path: notes.md
