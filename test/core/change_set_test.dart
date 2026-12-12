@@ -30,6 +30,47 @@ void main() {
   SwitchRow sw(String n) => h.switches().firstWhere((s) => s.name == n);
   GroupRow room(String n) => h.rooms().firstWhere((r) => r.name == n);
 
+  test(
+    'power-on reports individual failures and restores custom settings',
+    () async {
+      const custom = {
+        'preset': 'custom',
+        'on': {
+          'mode': 'on',
+          'on': {'on': false},
+        },
+        'dimming': {
+          'mode': 'dimming',
+          'dimming': {'brightness': 42},
+        },
+        'color': {
+          'mode': 'color_temperature',
+          'color_temperature': {'mirek': 350},
+        },
+      };
+      final lights = h.lights().take(2).toList();
+      for (final l in lights) {
+        await fake.put('light', l.lightId, {
+          'powerup': {...custom, 'configured': true},
+        });
+      }
+      h = Home(await fake.getAll());
+      final changes = ChangeSet();
+      for (final l in lights) {
+        changes.add(SetPowerOn(l.lightId, l.name, 'powerfail'));
+      }
+      fake.failAfter(0);
+      final result = await changes.apply(b, h, undo);
+      expect(result.failed.single, contains(lights.first.name));
+      expect(result.written.single, contains(lights.last.name));
+      expect(fake.writes.last.body, {
+        'powerup': {'preset': 'powerfail'},
+      });
+      expect(await undo.undo(result.undoEntryId!, b), isEmpty);
+      expect(fake.writes.last.body, {'powerup': custom});
+    },
+  );
+
   test('rename writes device and program names', () async {
     final s = sw('Hallway Kids Switch');
     final cs = ChangeSet()

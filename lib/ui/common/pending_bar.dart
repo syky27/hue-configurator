@@ -135,16 +135,18 @@ Future<void> showResult(BuildContext context, AppState state, ApplyResult r) =>
         ),
         content: SizedBox(
           width: 480,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (r.blockedReason != null) Text(r.blockedReason!),
-              if (r.staleReason != null) Text(r.staleReason!),
-              if (r.written.isNotEmpty) Text('${r.written.length} written.'),
-              for (final f in r.failed)
-                Text(f, style: const TextStyle(color: C.issue)),
-            ],
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (r.blockedReason != null) Text(r.blockedReason!),
+                if (r.staleReason != null) Text(r.staleReason!),
+                if (r.written.isNotEmpty) Text('${r.written.length} written.'),
+                for (final f in r.failed)
+                  Text(f, style: const TextStyle(color: C.issue)),
+              ],
+            ),
           ),
         ),
         actions: [

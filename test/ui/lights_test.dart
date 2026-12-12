@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hue_setup/core/changes/change_set.dart';
 
 import '../support/app.dart';
+import '../support/fixture.dart';
 
 void main() {
   Future<void> openRoom(WidgetTester t, String name) async {
@@ -12,6 +13,144 @@ void main() {
 
   String idOf(s, String name) =>
       s.home.lights().firstWhere((l) => l.name == name).deviceId;
+
+  testWidgets('power-on bulk selection can exclude a light and a room', (
+    t,
+  ) async {
+    final s = await pumpApp(t);
+    await openRoom(t, 'Living room');
+    await t.tap(find.text('Power-on behaviour…'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('switching mains power'), findsOneWidget);
+    final dialog = find.byType(AlertDialog);
+    final excluded = find.descendant(
+      of: dialog,
+      matching: find.widgetWithText(CheckboxListTile, 'Hue Essential spot 1'),
+    );
+    await t.ensureVisible(excluded);
+    await t.tap(excluded);
+    await t.tap(find.byType(DropdownButton<String>));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Power loss recovery').last);
+    await t.pumpAndSettle();
+    final queue = find.widgetWithText(FilledButton, 'Queue 9 changes');
+    await t.tap(queue);
+    await t.pumpAndSettle();
+    final changes = s.changes.pending.cast<SetPowerOn>();
+    expect(changes, isNotEmpty);
+    final living = s.home.rooms().firstWhere(
+      (room) => room.name == 'Living room',
+    );
+    final allowed = s.home
+        .lights()
+        .where(
+          (light) =>
+              light.roomId == living.id && light.name != 'Hue Essential spot 1',
+        )
+        .map((light) => light.lightId);
+    expect(changes.map((change) => change.id), everyElement(isIn(allowed)));
+    expect(lastFake.writes, isEmpty);
+  });
+
+  testWidgets('select all toggles across rooms and skips unavailable lights', (
+    t,
+  ) async {
+    final resources = loadFixture();
+    final unavailable = resources.firstWhere((r) => r['type'] == 'light');
+    unavailable.remove('powerup');
+    final s = await pumpApp(t, resources: resources);
+    await t.tap(find.text('Power-on behaviour…'));
+    await t.pumpAndSettle();
+    final all = find.widgetWithText(CheckboxListTile, 'Select all lights');
+    bool? selection() => t.widget<CheckboxListTile>(all).value;
+    Future<void> toggle(Finder tile) async {
+      await t.tap(tile);
+      await t.pumpAndSettle();
+    }
+
+    expect(selection(), false);
+    await toggle(all);
+    expect(selection(), true);
+    await toggle(all);
+    expect(selection(), false);
+    final room = find.widgetWithText(CheckboxListTile, 'Living room');
+    await t.scrollUntilVisible(
+      room,
+      250,
+      scrollable: find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await toggle(room);
+    expect(selection(), isNull);
+    await toggle(all);
+    expect(selection(), true);
+    await toggle(find.byType(DropdownButton<String>));
+    await toggle(find.text('Power loss recovery').last);
+    final expected = s.home
+        .lights()
+        .where((light) {
+          final power = s.home.byId(light.lightId)?['powerup'];
+          return power is Map &&
+              power['configured'] == true &&
+              power['preset'] == 'safety';
+        })
+        .map((light) => light.lightId)
+        .toSet();
+    expect(expected.length, greaterThan(10));
+    await toggle(find.text('Queue ${expected.length} changes'));
+    expect(
+      s.changes.pending.cast<SetPowerOn>().map((change) => change.id),
+      unorderedEquals(expected),
+    );
+    expect(lastFake.writes, isEmpty);
+  });
+
+  testWidgets('bulk power-on shows an empty state without eligible lights', (
+    t,
+  ) async {
+    final resources = loadFixture();
+    for (final resource in resources) {
+      resource.remove('powerup');
+    }
+    await pumpApp(t, resources: resources);
+    await t.tap(find.text('Power-on behaviour…'));
+    await t.pumpAndSettle();
+    expect(
+      find.text('No lights available for power-on editing.'),
+      findsOneWidget,
+    );
+    final all = find.widgetWithText(CheckboxListTile, 'Select all lights');
+    expect(t.widget<CheckboxListTile>(all).onChanged, isNull);
+    expect(
+      t
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, 'Queue 0 changes'),
+          )
+          .onPressed,
+      isNull,
+    );
+  });
+
+  testWidgets('single light shows its reported mode and queues a change', (
+    t,
+  ) async {
+    final s = await pumpApp(t);
+    await openRoom(t, 'Living room');
+    final button = find.byTooltip('Power-on: Safety').first;
+    await t.tap(button);
+    await t.pumpAndSettle();
+    expect(find.text('Safety'), findsOneWidget);
+    await t.tap(find.byType(DropdownButton<String>));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Power loss recovery').last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Queue 1 change'));
+    await t.pumpAndSettle();
+    expect(s.changes.pending.single, isA<SetPowerOn>());
+    expect(lastFake.writes, isEmpty);
+  });
 
   testWidgets('living room lists 10 lights', (t) async {
     await pumpApp(t);

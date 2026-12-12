@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import '../home/power_on.dart';
 import '../bridge/bridge.dart';
 import '../safety/restore.dart';
 import '../safety/write_guard.dart';
@@ -290,6 +291,16 @@ class UndoLog {
         continue;
       }
       final body = project(was, shape);
+      if (type == 'light' && shape.containsKey('powerup')) {
+        final settings = restorablePowerOn(was['powerup']);
+        if (settings == null || now['powerup'] is! Map) {
+          warnings.add(
+            '${label(was)} has no restorable power-on setting; skipped.',
+          );
+          continue;
+        }
+        body['powerup'] = settings;
+      }
       if (body['participants'] is List) {
         body['participants'] = [
           for (final x in body['participants'] as List)
