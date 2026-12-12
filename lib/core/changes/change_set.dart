@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../home/home.dart';
+import '../home/power_on.dart';
 import '../safety/restore.dart';
 import '../safety/write_guard.dart';
 import 'undo_history.dart';
@@ -179,6 +180,25 @@ class UpdateResource extends Change {
   final String summary;
   @override
   List<Op> ops(Home h) => [Op('PUT', type, id, body)];
+}
+
+class SetPowerOn extends Change {
+  SetPowerOn(this.id, this.name, this.preset)
+    : assert(preset == 'safety' || preset == 'powerfail');
+
+  final String id;
+  final String name;
+  final String preset;
+
+  @override
+  String get summary => '“$name” power-on → ${powerOnLabels[preset]}';
+
+  @override
+  List<Op> ops(Home h) => [
+    Op('PUT', 'light', id, {
+      'powerup': {'preset': preset},
+    }),
+  ];
 }
 
 class CreateGroup extends Change {
@@ -377,6 +397,11 @@ class ChangeSet {
         (body['configuration']?['device']?['rid'] ??
                 body['configuration']?['source']?['rid'])
             as String?;
+    final powerOnIds = {
+      for (final (c, _) in steps)
+        if (c is SetPowerOn) c.id,
+    };
+    final unavailable = <String, String>{};
     final before = <Map<String, dynamic>>[];
     final knownIds = <String>{};
     String undoId;
@@ -384,6 +409,19 @@ class ChangeSet {
       for (final e in targets.entries) {
         final live = await b.get(e.value, e.key);
         final seen = h.byId(e.key);
+        if (powerOnIds.contains(e.key)) {
+          if (live == null || restorablePowerOn(live['powerup']) == null) {
+            unavailable[e.key] =
+                'the bridge did not report a restorable power-on setting';
+            continue;
+          }
+          if (!jsonEquals(live['powerup'], seen?['powerup'])) {
+            return ApplyResult(
+              staleReason:
+                  'The power-on setting for “${h.nameOf(e.key)}” changed on the bridge.',
+            );
+          }
+        }
         if (live == null || seen == null) {
           return ApplyResult(
             staleReason: '${h.nameOf(e.key)} is no longer on the bridge.',
@@ -438,7 +476,9 @@ class ChangeSet {
         if (error != null) continue;
         final body = _resolve(o.body, created);
         try {
-          if (o.method == 'DELETE') {
+          if (c is SetPowerOn && unavailable.containsKey(c.id)) {
+            error = unavailable[c.id];
+          } else if (o.method == 'DELETE') {
             await b.confirmedDelete(o.type, o.id!);
             await undo.addDeleted(undoId, o.type, o.id!);
           } else if (o.method == 'POST') {
@@ -475,6 +515,7 @@ class ChangeSet {
         written.add(c.summary);
       } else {
         failed.add('${c.summary}: $error');
+        if (c is SetPowerOn) continue;
         for (final c2 in steps.skip(i).map((x) => x.$1).toSet()) {
           failed.add('${c2.summary}: not attempted');
         }

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- Lights & rooms: review the reported power-on mode and queue Safety or Power loss recovery for individual lights, selected rooms, or all eligible lights at once.
+
 ## [1.1.0] - 2026-12-06
 
 ### Added

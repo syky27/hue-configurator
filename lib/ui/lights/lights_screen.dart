@@ -3,10 +3,12 @@ import 'package:flutter/services.dart';
 
 import '../../core/changes/change_set.dart';
 import '../../core/home/home.dart';
+import '../../core/home/power_on.dart';
 import '../app_state.dart';
 import '../common/light_picker.dart';
 import '../common/widgets.dart';
 import '../theme.dart';
+import 'power_on_dialog.dart';
 import 'rooms.dart';
 
 class LightsScreen extends StatefulWidget {
@@ -79,6 +81,18 @@ class _LightsScreenState extends State<LightsScreen> {
     } else {
       setState(() => _editing = null);
     }
+  }
+
+  Future<void> _powerOn(List<LightRow> selected, {LightRow? single}) async {
+    final changes = await pickPowerOn(
+      context,
+      s.home,
+      s.preview,
+      selected,
+      single: single,
+    );
+    if (!mounted || changes == null) return;
+    changes.forEach(s.addChange);
   }
 
   Future<void> _blink(LightRow l) async {
@@ -306,6 +320,16 @@ class _LightsScreenState extends State<LightsScreen> {
                   ],
                 ),
                 const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton(
+                    onPressed: () => _powerOn(
+                      picked.isNotEmpty ? picked : (_group == null ? [] : rows),
+                    ),
+                    child: const Text('Power-on behaviour…'),
+                  ),
+                ),
+                const SizedBox(height: 8),
                 if (picked.isNotEmpty) ...[
                   _bulkBar(h, picked, isZone),
                   const SizedBox(height: 12),
@@ -515,7 +539,7 @@ class _LightsScreenState extends State<LightsScreen> {
   }
 
   Widget _table(Home h, List<LightRow> rows) {
-    const widths = [48.0, null, 160.0, 200.0, 180.0, 56.0];
+    const widths = [48.0, null, 160.0, 200.0, 180.0, 96.0];
     Widget cell(int i, Widget child) => widths[i] == null
         ? Expanded(child: child)
         : SizedBox(width: widths[i], child: child);
@@ -649,17 +673,30 @@ class _LightsScreenState extends State<LightsScreen> {
                     ),
                     cell(
                       5,
-                      IconButton(
-                        key: ValueKey('blink-${l.deviceId}'),
-                        tooltip: writes
-                            ? 'Blink this light'
-                            : 'Blink needs “Allow changes”',
-                        icon: const Icon(
-                          Icons.lightbulb_outline,
-                          size: 18,
-                          color: C.secondary,
-                        ),
-                        onPressed: writes ? () => _blink(l) : null,
+                      Row(
+                        children: [
+                          IconButton(
+                            tooltip:
+                                'Power-on: ${powerOnStatus(s.home.byId(l.lightId)?['powerup'])}',
+                            icon: const Icon(
+                              Icons.power_settings_new,
+                              size: 18,
+                            ),
+                            onPressed: () => _powerOn([l], single: l),
+                          ),
+                          IconButton(
+                            key: ValueKey('blink-${l.deviceId}'),
+                            tooltip: writes
+                                ? 'Blink this light'
+                                : 'Blink needs “Allow changes”',
+                            icon: const Icon(
+                              Icons.lightbulb_outline,
+                              size: 18,
+                              color: C.secondary,
+                            ),
+                            onPressed: writes ? () => _blink(l) : null,
+                          ),
+                        ],
                       ),
                     ),
                   ],
