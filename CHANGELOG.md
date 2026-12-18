@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-18
+
+### Fixed
+
+- Bulk switch setup waits for each wall module to confirm its mode before updating the next one. If a module takes time to respond, the app shows which switch to press and keeps the remaining changes queued for retry.
+
 ## [1.2.0] - 2026-12-12
 
 ### Added
