@@ -119,9 +119,16 @@ class AppState extends ChangeNotifier {
     return h;
   }
 
-  Future<ApplyResult> applyChanges() async {
-    final r = await changes.apply(bridge, _editedFrom ?? home, undo);
-    if (r.staleReason == null && r.blockedReason == null) _editedFrom = null;
+  Future<ApplyResult> applyChanges({
+    void Function(String)? onSwitchWait,
+  }) async {
+    final r = await changes.apply(
+      bridge,
+      _editedFrom ?? home,
+      undo,
+      onSwitchWait: onSwitchWait,
+    );
+    if (changes.pending.isEmpty) _editedFrom = null;
     await load();
     return r;
   }

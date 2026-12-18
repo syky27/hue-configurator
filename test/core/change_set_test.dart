@@ -31,6 +31,79 @@ void main() {
   GroupRow room(String n) => h.rooms().firstWhere((r) => r.name == n);
 
   test(
+    'a pending module pauses the batch and resumes without a duplicate PUT',
+    () async {
+      final rows = h
+          .switches()
+          .where((r) => r.mode == 'switch_single_rocker')
+          .take(2)
+          .toList();
+      const mode = 'switch_single_pushbutton';
+      final first = setSwitchMode(rows.first, mode, h)!;
+      final second = setSwitchMode(rows.last, mode, h)!;
+      fake = _PendingModuleBridge(loadFixture(), first.id);
+      b = GuardedBridge(fake, takeSnapshot: () async {});
+      await b.enableWrites();
+      final changes = ChangeSet()
+        ..add(first)
+        ..add(second);
+      final messages = <String>[];
+      final paused = await changes.apply(
+        b,
+        h,
+        undo,
+        onSwitchWait: messages.add,
+        switchTimeout: Duration.zero,
+      );
+      expect(paused.failed, isEmpty);
+      expect(paused.waitingReason, contains(rows.first.name));
+      expect(messages.single, contains(rows.first.name));
+      expect(changes.pending, [first, second]);
+      expect(fake.writes.map((w) => w.id), [first.id]);
+      (fake as _PendingModuleBridge).confirmed = true;
+      final result = await changes.apply(b, h, undo);
+      expect(result.ok, isTrue);
+      expect(changes.pending, isEmpty);
+      expect(fake.writes.map((w) => w.id), [first.id, second.id]);
+    },
+  );
+
+  test(
+    'bulk apply continues automatically after the first module confirms',
+    () async {
+      final rows = h
+          .switches()
+          .where((r) => r.mode == 'switch_single_rocker')
+          .take(2)
+          .toList();
+      const mode = 'switch_single_pushbutton';
+      final first = setSwitchMode(rows.first, mode, h)!;
+      final second = setSwitchMode(rows.last, mode, h)!;
+      final bridge = _PendingModuleBridge(loadFixture(), first.id);
+      b = GuardedBridge(bridge, takeSnapshot: () async {});
+      await b.enableWrites();
+      final changes = ChangeSet()
+        ..add(first)
+        ..add(second);
+      var prompted = false;
+      final result = await changes.apply(
+        b,
+        h,
+        undo,
+        onSwitchWait: (message) {
+          expect(message, contains(rows.first.name));
+          expect(bridge.writes.map((w) => w.id), [first.id]);
+          prompted = true;
+          bridge.confirmed = true;
+        },
+      );
+      expect(prompted, isTrue);
+      expect(result.ok, isTrue);
+      expect(bridge.writes.map((w) => w.id), [first.id, second.id]);
+    },
+  );
+
+  test(
     'power-on reports individual failures and restores custom settings',
     () async {
       const custom = {
@@ -469,4 +542,19 @@ void main() {
         .toList();
     expect(back.single['actions'], kept);
   });
+}
+
+class _PendingModuleBridge extends FakeBridge {
+  _PendingModuleBridge(super.resources, this.module);
+  final String module;
+  bool confirmed = false;
+
+  @override
+  Future<Map<String, dynamic>?> get(String type, String id) async {
+    final data = await super.get(type, id);
+    if (!confirmed && id == module && writes.any((w) => w.id == module)) {
+      data!['switch_mode']['status'] = 'changing';
+    }
+    return data;
+  }
 }

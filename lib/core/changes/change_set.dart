@@ -323,13 +323,19 @@ class ApplyResult {
     this.undoEntryId,
     this.staleReason,
     this.blockedReason,
+    this.waitingReason,
   });
   final List<String> written;
   final List<String> failed;
   final String? undoEntryId;
   final String? staleReason;
   final String? blockedReason;
-  bool get ok => failed.isEmpty && staleReason == null && blockedReason == null;
+  final String? waitingReason;
+  bool get ok =>
+      waitingReason == null &&
+      failed.isEmpty &&
+      staleReason == null &&
+      blockedReason == null;
 }
 
 /// Changes the user has made but not applied yet.
@@ -370,14 +376,30 @@ class ChangeSet {
 
   /// Writes the pending changes. `h` is the home the user edited; if any
   /// target changed on the bridge since, nothing is written.
-  Future<ApplyResult> apply(GuardedBridge b, Home h, UndoLog undo) async {
+  Future<ApplyResult> apply(
+    GuardedBridge b,
+    Home h,
+    UndoLog undo, {
+    void Function(String)? onSwitchWait,
+    Duration switchTimeout = const Duration(seconds: 45),
+  }) async {
     if (!b.writesEnabled) {
       return ApplyResult(
         blockedReason:
             'Changes are not allowed. Switch on “Allow changes” first.',
       );
     }
-    final steps = plan(h);
+    final planned = plan(h);
+    bool isMode(Op op) =>
+        op.method == 'PUT' &&
+        op.type == 'switch_input_configuration' &&
+        op.body['switch_mode']?['mode'] is String;
+    // Finish independent mode changes first so a pause leaves dependent
+    // scene/program operations together, with their temporary IDs intact.
+    final steps = [
+      ...planned.where((step) => isMode(step.$2)),
+      ...planned.where((step) => !isMode(step.$2)),
+    ];
     final made = <String>{};
     for (final (c, o) in steps) {
       if (_refsIn(o.body).any((r) => !made.contains(r))) {
@@ -467,6 +489,21 @@ class ChangeSet {
 
     bool timedOut(Object e) => '$e'.contains('did not answer in time');
     final written = <String>[], failed = <String>[];
+    ApplyResult pauseAt(Change current, {String? waitingReason}) {
+      final completed = steps
+          .takeWhile((step) => step.$1 != current)
+          .map((step) => step.$1)
+          .toSet();
+      pending.removeWhere(completed.contains);
+      onChange?.call();
+      return ApplyResult(
+        written: written,
+        failed: failed,
+        undoEntryId: undoId,
+        waitingReason: waitingReason,
+      );
+    }
+
     var i = 0;
     while (i < steps.length) {
       final c = steps[i].$1;
@@ -475,8 +512,39 @@ class ChangeSet {
         final o = steps[i].$2;
         if (error != null) continue;
         final body = _resolve(o.body, created);
+        var modePutInFlight = false;
         try {
-          if (c is SetPowerOn && unavailable.containsKey(c.id)) {
+          if (isMode(o)) {
+            final desired = body['switch_mode']['mode'];
+            final ownerId = h.byId(o.id!)?['owner']?['rid'] as String?;
+            final name = ownerId == null ? c.summary : h.nameOf(ownerId);
+            final deadline = Stopwatch()..start();
+            var sent = false;
+            while (true) {
+              final live = await b.get(o.type, o.id!);
+              final mode = live?['switch_mode'];
+              if (mode?['status'] == 'set' && mode?['mode'] == desired) break;
+              if (!sent && mode?['status'] == 'set') {
+                modePutInFlight = true;
+                await b.put(o.type, o.id!, body);
+                modePutInFlight = false;
+                sent = true;
+                await undo.addWritten(undoId, o.type, o.id!, body);
+                continue;
+              }
+              final prompt =
+                  'Press and release “$name” to help it pick up its switch mode.';
+              onSwitchWait?.call(prompt);
+              if (deadline.elapsed >= switchTimeout) {
+                return pauseAt(
+                  c,
+                  waitingReason:
+                      'The bridge has not confirmed the switch mode. $prompt Then apply the queued changes again.',
+                );
+              }
+              await Future<void>.delayed(const Duration(seconds: 1));
+            }
+          } else if (c is SetPowerOn && unavailable.containsKey(c.id)) {
             error = unavailable[c.id];
           } else if (o.method == 'DELETE') {
             await b.confirmedDelete(o.type, o.id!);
@@ -490,7 +558,7 @@ class ChangeSet {
             await undo.addWritten(undoId, o.type, o.id!, body);
           }
         } catch (e) {
-          if (timedOut(e)) {
+          if (timedOut(e) && (!isMode(o) || modePutInFlight)) {
             error = 'may have been written (the bridge did not answer in time)';
             if (o.method == 'PUT') {
               await undo.addWritten(undoId, o.type, o.id!, body);
@@ -515,6 +583,9 @@ class ChangeSet {
         written.add(c.summary);
       } else {
         failed.add('${c.summary}: $error');
+        if (isMode(steps[i - 1].$2)) {
+          return pauseAt(c);
+        }
         if (c is SetPowerOn) continue;
         for (final c2 in steps.skip(i).map((x) => x.$1).toSet()) {
           failed.add('${c2.summary}: not attempted');

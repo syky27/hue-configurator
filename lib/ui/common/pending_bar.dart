@@ -117,7 +117,33 @@ Future<void> reviewAndApply(BuildContext context, AppState state) async {
     ),
   );
   if (go != true || !context.mounted) return;
-  final r = await state.applyChanges();
+  final progress = ValueNotifier('Applying changes…');
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final route = DialogRoute<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => PopScope(
+      canPop: false,
+      child: AlertDialog(
+        title: const Text('Applying changes'),
+        content: ValueListenableBuilder<String>(
+          valueListenable: progress,
+          builder: (_, message, _) => Text(message),
+        ),
+      ),
+    ),
+  );
+  navigator.push(route);
+  late final ApplyResult r;
+  try {
+    r = await state.applyChanges(
+      onSwitchWait: (message) => progress.value = message,
+    );
+  } finally {
+    if (route.isActive) navigator.removeRoute(route);
+    await route.completed;
+    progress.dispose();
+  }
   if (!context.mounted) return;
   await showResult(context, state, r);
 }
@@ -127,7 +153,9 @@ Future<void> showResult(BuildContext context, AppState state, ApplyResult r) =>
       context: context,
       builder: (c) => AlertDialog(
         title: Text(
-          r.ok
+          r.waitingReason != null
+              ? 'Waiting for switch'
+              : r.ok
               ? 'Changes applied'
               : (r.failed.isNotEmpty
                     ? 'Some changes failed'
@@ -140,6 +168,7 @@ Future<void> showResult(BuildContext context, AppState state, ApplyResult r) =>
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (r.waitingReason != null) Text(r.waitingReason!),
                 if (r.blockedReason != null) Text(r.blockedReason!),
                 if (r.staleReason != null) Text(r.staleReason!),
                 if (r.written.isNotEmpty) Text('${r.written.length} written.'),
