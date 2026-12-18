@@ -1,7 +1,7 @@
 cask "hue-configurator" do
   # version and sha256 are rewritten by .github/workflows/update-cask.yml on each release
-  version "1.2.0"
-  sha256 "62ccf65f6348e442add94c72dfa0395e8a889ff2e77e5272fa4b67aa30643d2e"
+  version "1.2.1"
+  sha256 "9b30af49d25a25ab38581b67260a336f1fba40f2bb82c5d798c5f3387abc1a50"
 
   url "https://github.com/syky27/hue-configurator/releases/download/v#{version}/hue-configurator-v#{version}.dmg"
   name "Hue Configurator"
