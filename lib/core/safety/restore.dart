@@ -83,6 +83,12 @@ Map<String, dynamic> restorablePart(
         },
         'children': r['children'],
       };
+    case 'smart_scene':
+      return {
+        'metadata': {'name': m['name']},
+        'week_timeslots': r['week_timeslots'],
+        'transition_duration': r['transition_duration'],
+      };
     case 'scene':
       // used for the stale check only; restore does not touch scenes
       return {

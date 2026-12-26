@@ -4,6 +4,7 @@ import '../../core/changes/change_set.dart';
 import '../../core/home/home.dart';
 import '../../core/schedules/schedules.dart';
 import '../app_state.dart';
+import 'all_day_editor.dart';
 import '../common/widgets.dart';
 import '../theme.dart';
 
@@ -93,6 +94,8 @@ class _SchedulesScreenState extends State<SchedulesScreen> {
   Widget build(BuildContext context) {
     final h = s.preview;
     final list = schedulesOf(h);
+    final allDay = h.ofType('smart_scene').toList();
+    final smart = allDay.where((r) => r['id'] == _selectedId).firstOrNull;
     final selected = list.where((x) => x.id == _selectedId).firstOrNull;
     final locationOnly = list.any(
       (x) =>
@@ -113,7 +116,7 @@ class _SchedulesScreenState extends State<SchedulesScreen> {
           ),
         ),
         Expanded(
-          child: list.isEmpty && _draft == null
+          child: list.isEmpty && allDay.isEmpty && _draft == null
               ? const Center(
                   child: Text(
                     'No schedules yet. Add a wake up, go to sleep or timer with “+ New schedule”.',
@@ -132,6 +135,18 @@ class _SchedulesScreenState extends State<SchedulesScreen> {
                             _card(x, h, x.id == _selectedId),
                             const SizedBox(height: 10),
                           ],
+                          for (final r in allDay)
+                            ListTile(
+                              selected: r['id'] == _selectedId,
+                              title: Text(r['metadata']['name']),
+                              subtitle: Text(
+                                'All-day · ${h.nameOf(r['group']['rid'])}',
+                              ),
+                              onTap: () => setState(() {
+                                _draft = null;
+                                _selectedId = r['id'];
+                              }),
+                            ),
                           if (locationOnly)
                             const Text(
                               'Coming home uses your phone’s location, so it can only be set up in the Hue app.',
@@ -150,6 +165,13 @@ class _SchedulesScreenState extends State<SchedulesScreen> {
                         children: [
                           if (_draft != null)
                             _editor(_draft!, h)
+                          else if (smart != null)
+                            AllDayEditor(
+                              key: ValueKey(smart['id']),
+                              resource: smart,
+                              state: s,
+                              close: _close,
+                            )
                           else if (selected != null)
                             _readOnly(selected, h),
                         ],

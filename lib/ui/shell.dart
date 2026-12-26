@@ -227,7 +227,11 @@ class _Sidebar extends StatelessWidget {
           item(Section.switches, 'Switches', count(h.switches().length)),
           item(Section.motion, 'Motion', count(h.motionAreas().length)),
           item(Section.scenes, 'Scenes', count(h.ofType('scene').length)),
-          item(Section.schedules, 'Schedules', count(schedulesOf(h).length)),
+          item(
+            Section.schedules,
+            'Schedules',
+            count(schedulesOf(h).length + h.ofType('smart_scene').length),
+          ),
           label('HARDWARE'),
           item(
             Section.devices,

@@ -10,6 +10,63 @@ void main() {
   Future<AppState> open(WidgetTester t) =>
       pumpApp(t, section: Section.schedules, resources: fixtureWithSchedules());
 
+  testWidgets('edit an all-day fade without rewriting its time slots', (
+    t,
+  ) async {
+    final resources = fixtureWithSchedules();
+    final scene = resources.firstWhere((r) => r['type'] == 'scene');
+    resources.add({
+      'type': 'smart_scene',
+      'id': 'all-day-test',
+      'metadata': {'name': 'Daily lighting'},
+      'group': scene['group'],
+      'transition_duration': 600000,
+      'week_timeslots': [
+        {
+          'recurrence': ['monday'],
+          'timeslots': [
+            {
+              'start_time': {
+                'kind': 'time',
+                'time': {'hour': 9, 'minute': 0, 'second': 0},
+              },
+              'target': {'rid': scene['id'], 'rtype': 'scene'},
+            },
+          ],
+        },
+      ],
+    });
+    final state = await pumpApp(
+      t,
+      section: Section.schedules,
+      resources: resources,
+    );
+    expect(state.error, isNull);
+    await t.drag(find.byType(ListView).first, const Offset(0, -600));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Daily lighting'));
+    await t.tap(find.text('Daily lighting'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('10 min'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('15 min').last);
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Add to pending'));
+    await t.tap(find.text('Add to pending'));
+    await t.pumpAndSettle();
+    final change = state.changes.pending.single as UpdateResource;
+    expect(change.id, 'all-day-test');
+    expect(change.body, {'transition_duration': 900000});
+    await t.runAsync(() async {
+      await state.bridge.enableWrites();
+      final result = await state.applyChanges();
+      expect(result.ok, isTrue);
+      final saved = await lastFake.get('smart_scene', 'all-day-test');
+      expect(saved!['transition_duration'], 900000);
+      expect(saved['week_timeslots'], resources.last['week_timeslots']);
+    });
+  });
+
   testWidgets('the real home shows the empty state', (t) async {
     await pumpApp(t, section: Section.schedules);
     expect(find.textContaining('No schedules yet'), findsOneWidget);

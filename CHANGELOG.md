@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Schedules lists existing all-day scenes by room or zone. Edit their weekdays, scene selections, clock times and fade duration before applying changes.
+
 ## [1.2.1] - 2026-12-18
 
 ### Fixed
